@@ -194,6 +194,13 @@ const Dashboard = () => {
         Start Construction
       </motion.button>
 
+      <button
+        onClick={handleDevUpdate}
+        className="w-full bg-yellow-500 text-black font-heading font-bold uppercase tracking-wider py-2 px-4 rounded-sm hover:bg-yellow-400 transition-all text-sm"
+      >
+        🔧 Dev: Add 10k Resources
+      </button>
+
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-3">
           <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Items</p>
