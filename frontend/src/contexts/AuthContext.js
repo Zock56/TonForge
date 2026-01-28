@@ -43,7 +43,7 @@ export const AuthProvider = ({ children }) => {
             energy: 0,
             energy_cap: 120,
             inventory_slots: 2,
-            has_completed_onboarding: false
+            has_completed_onboarding: true
           });
           setLoading(false);
         }
