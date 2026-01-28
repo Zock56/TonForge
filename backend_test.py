@@ -216,10 +216,16 @@ class ForgeGameAPITester:
     def test_construction_play(self):
         """Test construction minigame endpoint"""
         try:
+            # The endpoint expects both result and auth in body
+            payload = {
+                "timing_score": 0.85
+            }
+            # Add auth as query param as per frontend implementation
             response = requests.post(
                 f"{self.api_url}/construction/play",
-                json={"timing_score": 0.85},
+                json=payload,
                 params={"init_data": self.mock_init_data},
+                headers={"Content-Type": "application/json"},
                 timeout=5
             )
             
