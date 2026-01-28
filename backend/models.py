@@ -39,11 +39,16 @@ class UserItem(BaseModel):
 class ConstructionSession(BaseModel):
     user_id: int
     blocks_placed: int = 0
-    blocks_required: int
-    target_rarity: Rarity
+    blocks_required: int = 50
+    probability_common: float = 0.88
+    probability_rare: float = 0.05
+    probability_epic: float = 0.05
+    probability_legendary: float = 0.02
     start_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     click_history: List[float] = []
     is_active: bool = True
+    bot_warning_shown: bool = False
+    bot_warning_time: Optional[datetime] = None
     completed_at: Optional[datetime] = None
 
 class BoostPurchase(BaseModel):
