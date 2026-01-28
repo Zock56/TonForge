@@ -252,10 +252,14 @@ class ForgeGameAPITester:
     def test_payments_initiate(self):
         """Test payment initiation"""
         try:
+            payload = {
+                "request": {"boost_id": "double_next_activation"},
+                "auth": {"init_data": self.mock_init_data}
+            }
             response = requests.post(
                 f"{self.api_url}/payments/initiate-payment",
-                json={"boost_id": "double_next_activation"},
-                params={"init_data": self.mock_init_data},
+                json=payload,
+                headers={"Content-Type": "application/json"},
                 timeout=5
             )
             
