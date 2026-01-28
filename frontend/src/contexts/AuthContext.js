@@ -102,13 +102,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const collectBlocks = async () => {
+    await refreshUser();
+  };
+
   return (
     <AuthContext.Provider value={{
       user,
       loading,
       initData,
       refreshUser,
-      completeOnboarding
+      completeOnboarding,
+      collectBlocks
     }}>
       {children}
     </AuthContext.Provider>
