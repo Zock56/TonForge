@@ -209,30 +209,94 @@ const Construction = () => {
         )}
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center p-4">
+      <div className="flex-1 flex flex-col items-center justify-center p-4 relative">
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div 
+            className="relative"
+            style={{
+              perspective: '1000px',
+              perspectiveOrigin: '50% 50%'
+            }}
+          >
+            <div 
+              className="relative"
+              style={{
+                width: '300px',
+                height: '300px',
+                transformStyle: 'preserve-3d',
+                transform: 'rotateX(60deg) rotateZ(45deg)'
+              }}
+            >
+              <div 
+                className="absolute inset-0"
+                style={{
+                  backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px), repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px)',
+                  backgroundSize: '30px 30px',
+                  transform: 'translateZ(0px)'
+                }}
+              />
+
+              {placedBlocks.map((block) => (
+                <motion.div
+                  key={block.id}
+                  initial={{ y: -200, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                  className="absolute bg-gradient-to-br from-accent to-primary border border-accent/50"
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    left: `${150 + block.x}px`,
+                    top: `${150 + block.y}px`,
+                    transform: `translateZ(${block.z}px)`,
+                    boxShadow: '0 0 20px rgba(0,255,148,0.5)',
+                    transformStyle: 'preserve-3d'
+                  }}
+                >
+                  <div className="absolute inset-0 bg-white/10"></div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {gameState === 'info' && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-md space-y-6"
+            className="relative z-10 w-full max-w-sm"
           >
-            <div className="text-center">
-              <Sparkles className="w-16 h-16 text-primary mx-auto mb-4" />
-              <h1 className="font-heading text-4xl font-bold text-primary uppercase tracking-tighter mb-2">
-                Random Model
-              </h1>
-              <p className="text-lg text-accent font-heading uppercase">Free</p>
-            </div>
-
-            <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl p-6 space-y-4">
-              <div className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Cost</span>
-                  <span className="text-primary font-bold font-mono">{config?.energy_cost_per_construction || 20} Energy</span>
+            <div className="bg-black/90 backdrop-blur-xl border border-primary/30 rounded-2xl p-6 shadow-2xl">
+              <div className="text-center mb-6">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/20 border-2 border-primary mb-4">
+                  <Sparkles className="w-8 h-8 text-primary" />
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Blocks Required</span>
-                  <span className="text-accent font-bold font-mono">{config?.blocks_required_per_construction || 50}</span>
+                <h2 className="font-heading text-2xl font-bold text-primary uppercase tracking-tight mb-1">
+                  Random Model
+                </h2>
+                <p className="text-accent font-heading text-lg uppercase">Free</p>
+              </div>
+
+              <div className="space-y-4 mb-6">
+                <div className="bg-black/40 rounded-lg p-4 border border-white/10">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm text-muted-foreground">Energy Cost</span>
+                    <div className="flex items-center gap-2">
+                      <Zap className="w-4 h-4 text-primary" />
+                      <span className="font-mono font-bold text-primary">{config?.energy_cost_per_construction || 20}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Blocks Needed</span>
+                    <span className="font-mono font-bold text-accent">{config?.blocks_required_per_construction || 50}</span>
+                  </div>
+                </div>
+
+                <div className="bg-primary/10 rounded-lg p-4 border border-primary/30">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-foreground">Your Energy</span>
+                    <span className="font-mono font-bold text-foreground">{user?.energy || 0}</span>
+                  </div>
                 </div>
               </div>
 
@@ -240,7 +304,7 @@ const Construction = () => {
                 data-testid="start-construction-button"
                 onClick={startConstruction}
                 disabled={!user || user.energy < (config?.energy_cost_per_construction || 20)}
-                className="w-full bg-primary text-black font-heading font-bold uppercase tracking-wider py-4 px-6 rounded-lg hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-primary text-black font-heading font-bold uppercase tracking-wider py-4 px-6 rounded-xl hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
               >
                 Start Build
               </button>
@@ -249,7 +313,7 @@ const Construction = () => {
         )}
 
         {gameState === 'building' && (
-          <div className="w-full h-full flex flex-col">
+          <div className="relative z-10 w-full space-y-4 px-4 mt-auto pb-4">
             <div className="flex justify-center gap-2 mb-4">
               {Object.keys(availableRarities).map((rarity) => {
                 const colors = getRarityColor(rarity);
@@ -264,76 +328,26 @@ const Construction = () => {
               })}
             </div>
 
-            <div 
-              className="flex-1 flex items-center justify-center mb-4"
-              style={{
-                perspective: '1000px',
-                perspectiveOrigin: '50% 50%'
-              }}
+            <div className="bg-black/60 backdrop-blur-xl rounded-full h-12 border border-white/10 overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                className="h-full bg-gradient-to-r from-accent to-primary flex items-center justify-center"
+              >
+                <span className="font-mono font-bold text-black text-sm">
+                  {blocksPlaced} / {blocksRequired}
+                </span>
+              </motion.div>
+            </div>
+
+            <button
+              data-testid="place-block-button"
+              onClick={placeBlock}
+              disabled={!user || user.blocks < 1}
+              className="w-full py-6 rounded-xl font-heading font-bold uppercase tracking-wider text-lg transition-all bg-primary hover:bg-primary/90 active:scale-95 text-black disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
             >
-              <div 
-                className="relative"
-                style={{
-                  width: '300px',
-                  height: '300px',
-                  transformStyle: 'preserve-3d',
-                  transform: 'rotateX(60deg) rotateZ(45deg)'
-                }}
-              >
-                <div 
-                  className="absolute inset-0"
-                  style={{
-                    backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px), repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px)',
-                    backgroundSize: '30px 30px',
-                    transform: 'translateZ(0px)'
-                  }}
-                />
-
-                {placedBlocks.map((block) => (
-                  <motion.div
-                    key={block.id}
-                    initial={{ y: -200, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                    className="absolute bg-gradient-to-br from-accent to-primary border border-accent/50"
-                    style={{
-                      width: '30px',
-                      height: '30px',
-                      left: `${150 + block.x}px`,
-                      top: `${150 + block.y}px`,
-                      transform: `translateZ(${block.z}px)`,
-                      boxShadow: '0 0 20px rgba(0,255,148,0.5)',
-                      transformStyle: 'preserve-3d'
-                    }}
-                  >
-                    <div className="absolute inset-0 bg-white/10"></div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-4 px-4">
-              <div className="bg-black/60 rounded-full h-12 border border-white/10 overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${progress}%` }}
-                  className="h-full bg-gradient-to-r from-accent to-primary flex items-center justify-center"
-                >
-                  <span className="font-mono font-bold text-black text-sm">
-                    {progress.toFixed(1)}%
-                  </span>
-                </motion.div>
-              </div>
-
-              <button
-                data-testid="place-block-button"
-                onClick={placeBlock}
-                disabled={!user || user.blocks < 1}
-                className="w-full py-6 rounded-lg font-heading font-bold uppercase tracking-wider text-lg transition-all bg-primary hover:bg-primary/90 active:scale-95 text-black disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Place Block
-              </button>
-            </div>
+              Place Block
+            </button>
           </div>
         )}
 
