@@ -173,7 +173,27 @@ const Construction = () => {
           <h1 className="font-heading text-3xl font-bold text-primary uppercase tracking-tighter mb-2">
             Construction
           </h1>
-          <p className="text-muted-foreground text-sm">Hit the target zone for better rewards!</p>
+          <p className="text-muted-foreground text-sm">Hit 3 targets to craft an item!</p>
+          {gameState !== 'ready' && gameState !== 'finished' && (
+            <div className="flex justify-center gap-2 mt-3">
+              {Array.from({ length: TOTAL_ROUNDS }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold ${
+                    i < rounds.length
+                      ? rounds[i].hit
+                        ? 'border-accent bg-accent/20 text-accent'
+                        : 'border-destructive bg-destructive/20 text-destructive'
+                      : i === currentRound
+                      ? 'border-primary bg-primary/20 text-primary animate-pulse'
+                      : 'border-white/30 bg-white/10 text-white/30'
+                  }`}
+                >
+                  {i < rounds.length ? (rounds[i].hit ? '✓' : '✗') : i + 1}
+                </div>
+              ))}
+            </div>
+          )}
         </motion.div>
 
         {gameState !== 'finished' && (
@@ -186,15 +206,15 @@ const Construction = () => {
               <div
                 className="absolute top-1/2 -translate-y-1/2"
                 style={{
-                  left: `${TARGET_ZONE.min}%`,
-                  width: `${TARGET_ZONE.max - TARGET_ZONE.min}%`,
+                  left: `${targetZone.min}%`,
+                  width: `${targetZone.max - targetZone.min}%`,
                   height: '100%',
                   backgroundColor: 'rgba(0, 255, 148, 0.2)',
                   border: '2px solid rgba(0, 255, 148, 0.5)'
                 }}
               />
               
-              {gameState !== 'ready' && (
+              {(gameState === 'playing' || gameState === 'waiting') && (
                 <motion.div
                   className="absolute top-0 bottom-0 w-1 bg-primary shadow-neon-primary"
                   style={{ left: `${position}%` }}
@@ -220,6 +240,17 @@ const Construction = () => {
               >
                 Hit!
               </button>
+            )}
+
+            {gameState === 'waiting' && (
+              <div className="text-center">
+                <div className={`text-2xl font-bold mb-2 ${rounds[rounds.length - 1]?.hit ? 'text-accent' : 'text-destructive'}`}>
+                  {rounds[rounds.length - 1]?.hit ? 'HIT!' : 'MISS!'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Next round starting...
+                </div>
+              </div>
             )}
 
             {gameState === 'processing' && (
