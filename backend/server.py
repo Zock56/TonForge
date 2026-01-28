@@ -248,15 +248,20 @@ async def start_construction(request: StartConstructionRequest):
     })
     
     if active_session:
-        raise HTTPException(status_code=400, detail="You already have an active construction")
+        return {
+            "session_id": str(active_session['_id']),
+            "blocks_placed": active_session['blocks_placed'],
+            "blocks_required": active_session['blocks_required'],
+            "available_rarities": active_session.get('available_rarities', {}),
+            "message": "Resuming active construction"
+        }
     
     if user.get('energy', 0) < ENERGY_COST_PER_CONSTRUCTION:
         raise HTTPException(status_code=400, detail=f"Insufficient energy. Need {ENERGY_COST_PER_CONSTRUCTION}")
     
-    blocks_required = CONSTRUCTION_COSTS.get(request.target_rarity, 20)
+    from game_logic import generate_available_rarities, BLOCKS_REQUIRED_PER_CONSTRUCTION
     
-    if user.get('blocks', 0) < blocks_required:
-        raise HTTPException(status_code=400, detail=f"Insufficient blocks. Need {blocks_required}")
+    available_rarities = generate_available_rarities()
     
     await db['users'].update_one(
         {'telegram_id': user['telegram_id']},
@@ -266,8 +271,8 @@ async def start_construction(request: StartConstructionRequest):
     session = {
         'user_id': user['telegram_id'],
         'blocks_placed': 0,
-        'blocks_required': blocks_required,
-        'target_rarity': request.target_rarity,
+        'blocks_required': BLOCKS_REQUIRED_PER_CONSTRUCTION,
+        'available_rarities': available_rarities,
         'start_time': datetime.now(timezone.utc),
         'click_history': [],
         'is_active': True,
@@ -279,9 +284,9 @@ async def start_construction(request: StartConstructionRequest):
     
     return {
         "session_id": str(result.inserted_id),
-        "blocks_required": blocks_required,
-        "energy_cost": ENERGY_COST_PER_CONSTRUCTION,
-        "target_rarity": request.target_rarity
+        "blocks_required": BLOCKS_REQUIRED_PER_CONSTRUCTION,
+        "available_rarities": available_rarities,
+        "energy_cost": ENERGY_COST_PER_CONSTRUCTION
     }
 
 @api_router.post("/construction/place-block")
