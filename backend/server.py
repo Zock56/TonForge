@@ -173,6 +173,28 @@ async def collect_blocks_for_user(user: dict):
             }
         )
 
+async def recharge_energy_for_user(user: dict):
+    last_recharge = user.get('last_energy_recharge')
+    if not last_recharge:
+        last_recharge = user.get('created_at', datetime.now(timezone.utc))
+    
+    now = datetime.now(timezone.utc)
+    hours_since_recharge = (now - last_recharge).total_seconds() / 3600
+    
+    if hours_since_recharge >= ENERGY_RECHARGE_HOURS:
+        energy_cap = user.get('energy_cap', ENERGY_CAP_BASE)
+        
+        await db['users'].update_one(
+            {'telegram_id': user['telegram_id']},
+            {
+                '$set': {
+                    'energy': energy_cap,
+                    'last_energy_recharge': now,
+                    'updated_at': now
+                }
+            }
+        )
+
 @api_router.post("/onboarding/complete")
 async def complete_onboarding(auth: TelegramAuth):
     user_data = validate_telegram_init_data(auth.init_data)
