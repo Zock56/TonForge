@@ -602,6 +602,45 @@ async def initiate_payment(request: InitiatePaymentRequest):
         'amount_ton': amount_ton
     }
 
+@api_router.post("/energy/purchase")
+async def purchase_energy(request: PurchaseEnergyRequest):
+    user = await get_user_from_auth(request.init_data)
+    
+    if request.amount not in [100, 500]:
+        raise HTTPException(status_code=400, detail="Invalid energy amount. Choose 100 or 500.")
+    
+    boost_id = f'extra_energy_{request.amount}'
+    
+    if boost_id not in BOOST_PRICES:
+        raise HTTPException(status_code=400, detail="Invalid energy package")
+    
+    payment_id = generate_payment_id()
+    amount_ton = BOOST_PRICES[boost_id]
+    
+    purchase = {
+        'user_id': user['telegram_id'],
+        'boost_id': boost_id,
+        'payment_id': payment_id,
+        'amount_ton': amount_ton,
+        'energy_amount': request.amount,
+        'status': 'pending',
+        'transaction_hash': None,
+        'created_at': datetime.now(timezone.utc),
+        'confirmed_at': None
+    }
+    
+    result = await db['boost_purchases'].insert_one(purchase)
+    
+    return {
+        'payment_id': payment_id,
+        'amount_nanoton': int(amount_ton * 1e9),
+        'wallet_address': os.getenv('BOT_WALLET_ADDRESS'),
+        'transaction_id': str(result.inserted_id),
+        'boost_id': boost_id,
+        'amount_ton': amount_ton,
+        'energy_amount': request.amount
+    }
+
 @api_router.get("/payments/transaction-status/{transaction_id}")
 async def get_transaction_status(transaction_id: str):
     try:
