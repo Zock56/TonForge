@@ -701,6 +701,15 @@ app.add_middleware(
 async def shutdown_db_client():
     client.close()
 
+@app.get("/health")
+async def health_check_root():
+    return {
+        "status": "healthy",
+        "network": os.getenv('TON_NETWORK', 'testnet'),
+        "channel": TELEGRAM_CHANNEL,
+        "version": "2.0 - Blocks System"
+    }
+
 @api_router.get("/health")
 async def health_check():
     return {
