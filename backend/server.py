@@ -78,6 +78,10 @@ async def register_user(auth: TelegramAuth):
             }
         }
     
+    # Check if development mode (no real bot token configured)
+    bot_token = os.getenv('TELEGRAM_BOT_TOKEN', '')
+    is_dev_mode = not bot_token or bot_token == 'your_telegram_bot_token_here'
+    
     new_user = {
         'telegram_id': user_data['telegram_id'],
         'username': user_data.get('username'),
@@ -86,12 +90,25 @@ async def register_user(auth: TelegramAuth):
         'energy': 0,
         'energy_cap': ENERGY_CAP_BASE,
         'inventory_slots': 2,
-        'has_completed_onboarding': False,
+        'has_completed_onboarding': is_dev_mode,  # Auto-complete in dev mode
         'created_at': datetime.now(timezone.utc),
         'updated_at': datetime.now(timezone.utc)
     }
     
     await db['users'].insert_one(new_user)
+    
+    # In dev mode, give starter item automatically
+    if is_dev_mode:
+        initial_item = get_initial_item()
+        user_item = {
+            'user_id': new_user['telegram_id'],
+            'item_id': initial_item.id,
+            'obtained_at': datetime.now(timezone.utc),
+            'last_activation': None,
+            'can_activate_at': datetime.now(timezone.utc),
+            'activation_count': 0
+        }
+        await db['user_items'].insert_one(user_item)
     
     return {
         "message": "User registered successfully",
