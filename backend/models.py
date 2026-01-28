@@ -20,6 +20,7 @@ class User(BaseModel):
     inventory_slots: int = 2
     has_completed_onboarding: bool = False
     last_blocks_collection: Optional[datetime] = None
+    last_energy_recharge: Optional[datetime] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
