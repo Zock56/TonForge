@@ -26,16 +26,27 @@ export const AuthProvider = ({ children }) => {
 
       if (!telegramInitData) {
         console.warn('No Telegram initData available. Using mock data for development.');
-        setUser({
-          telegram_id: 123456789,
-          first_name: 'Dev',
-          username: 'developer',
-          energy: 0,
-          energy_cap: 120,
-          inventory_slots: 2,
-          has_completed_onboarding: false
-        });
-        setLoading(false);
+        // Use mock init_data for development and load real user data from backend
+        const mockInitData = 'mock_data';
+        setInitData(mockInitData);
+        
+        try {
+          await register(mockInitData);
+          await loadUser(mockInitData);
+        } catch (error) {
+          console.error('Failed to load user with mock data:', error);
+          // Fallback to hardcoded mock user
+          setUser({
+            telegram_id: 123456789,
+            first_name: 'Dev',
+            username: 'developer',
+            energy: 0,
+            energy_cap: 120,
+            inventory_slots: 2,
+            has_completed_onboarding: false
+          });
+          setLoading(false);
+        }
         return;
       }
 
