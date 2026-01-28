@@ -42,12 +42,12 @@ function AppContent() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/" element={<Navigate to="/construct" replace />} />
+        <Route path="/dashboard" element={<Navigate to="/construct" replace />} />
+        <Route path="/construct" element={<Construction />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/fusion" element={<Fusion />} />
         <Route path="/shop" element={<Shop />} />
-        <Route path="/construct" element={<Construction />} />
       </Routes>
     </Layout>
   );
