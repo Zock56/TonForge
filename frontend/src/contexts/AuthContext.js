@@ -40,9 +40,9 @@ export const AuthProvider = ({ children }) => {
             telegram_id: 123456789,
             first_name: 'Dev',
             username: 'developer',
-            blocks: 50,
-            energy: 100,
-            energy_cap: 100,
+            blocks: 10000,
+            energy: 10000,
+            energy_cap: 10000,
             inventory_slots: 2,
             has_completed_onboarding: true
           });
