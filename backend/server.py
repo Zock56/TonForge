@@ -19,11 +19,10 @@ from models import (
 )
 from telegram_auth import validate_telegram_init_data
 from game_logic import (
-    calculate_blocks_generated, determine_rarity_from_performance,
-    get_random_item_by_rarity, detect_bot_behavior, calculate_slot_price,
-    get_initial_item, get_item_by_id, ITEM_LIBRARY, CONSTRUCTION_COSTS,
-    ENERGY_COST_PER_CONSTRUCTION, can_fuse_items, get_next_rarity,
-    get_items_by_rarity
+    calculate_blocks_generated, get_random_item_by_rarity,
+    detect_bot_behavior, calculate_slot_price, get_initial_item,
+    get_item_by_id, ITEM_LIBRARY, ENERGY_COST_PER_CONSTRUCTION,
+    can_fuse_items, get_next_rarity, get_items_by_rarity
 )
 from ton_service import TONPaymentMonitor, generate_payment_id
 
