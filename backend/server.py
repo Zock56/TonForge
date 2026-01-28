@@ -131,6 +131,7 @@ async def get_current_user(auth: TelegramAuth):
     user = await get_user_from_auth(auth.init_data)
     
     await collect_blocks_for_user(user)
+    await recharge_energy_for_user(user)
     
     updated_user = await db['users'].find_one({'telegram_id': user['telegram_id']})
     
@@ -143,7 +144,8 @@ async def get_current_user(auth: TelegramAuth):
         "energy_cap": updated_user.get('energy_cap', ENERGY_CAP_BASE),
         "inventory_slots": updated_user.get('inventory_slots', 2),
         "has_completed_onboarding": updated_user.get('has_completed_onboarding', False),
-        "ton_wallet": updated_user.get('ton_wallet')
+        "ton_wallet": updated_user.get('ton_wallet'),
+        "last_energy_recharge": updated_user.get('last_energy_recharge')
     }
 
 async def collect_blocks_for_user(user: dict):
