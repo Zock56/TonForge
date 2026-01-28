@@ -4,24 +4,32 @@ from datetime import datetime, timedelta, timezone
 import os
 
 ITEM_LIBRARY = [
-    ItemType(id="forge_hammer", name="Forge Hammer", rarity=Rarity.COMMON, blocks_per_hour=2, description="A basic forging tool", icon="Hammer"),
-    ItemType(id="cyber_drill", name="Cyber Drill", rarity=Rarity.COMMON, blocks_per_hour=2, description="Extracts blocks from the grid", icon="Drill"),
-    ItemType(id="neon_core", name="Neon Core", rarity=Rarity.RARE, blocks_per_hour=4, description="Pulsing with digital energy", icon="Cpu"),
-    ItemType(id="quantum_battery", name="Quantum Battery", rarity=Rarity.RARE, blocks_per_hour=4, description="Generates blocks from quantum fields", icon="Battery"),
-    ItemType(id="void_extractor", name="Void Extractor", rarity=Rarity.EPIC, blocks_per_hour=8, description="Harvests blocks from the void", icon="Zap"),
-    ItemType(id="plasma_forge", name="Plasma Forge", rarity=Rarity.EPIC, blocks_per_hour=8, description="Forges pure plasma blocks", icon="Flame"),
-    ItemType(id="stellar_reactor", name="Stellar Reactor", rarity=Rarity.LEGENDARY, blocks_per_hour=16, description="Harnesses stellar power", icon="Star"),
-    ItemType(id="infinity_engine", name="Infinity Engine", rarity=Rarity.LEGENDARY, blocks_per_hour=16, description="An engine beyond comprehension", icon="Infinity"),
+    ItemType(id="forge_hammer", name="Forge Hammer", rarity=Rarity.COMMON, blocks_per_hour=5, description="A basic forging tool", icon="Hammer"),
+    ItemType(id="cyber_drill", name="Cyber Drill", rarity=Rarity.COMMON, blocks_per_hour=5, description="Extracts blocks from the grid", icon="Drill"),
+    ItemType(id="neon_core", name="Neon Core", rarity=Rarity.RARE, blocks_per_hour=10, description="Pulsing with digital energy", icon="Cpu"),
+    ItemType(id="quantum_battery", name="Quantum Battery", rarity=Rarity.RARE, blocks_per_hour=10, description="Generates blocks from quantum fields", icon="Battery"),
+    ItemType(id="void_extractor", name="Void Extractor", rarity=Rarity.EPIC, blocks_per_hour=20, description="Harvests blocks from the void", icon="Zap"),
+    ItemType(id="plasma_forge", name="Plasma Forge", rarity=Rarity.EPIC, blocks_per_hour=20, description="Forges pure plasma blocks", icon="Flame"),
+    ItemType(id="stellar_reactor", name="Stellar Reactor", rarity=Rarity.LEGENDARY, blocks_per_hour=40, description="Harnesses stellar power", icon="Star"),
+    ItemType(id="infinity_engine", name="Infinity Engine", rarity=Rarity.LEGENDARY, blocks_per_hour=40, description="An engine beyond comprehension", icon="Infinity"),
 ]
 
-CONSTRUCTION_COSTS = {
-    Rarity.COMMON: 20,
-    Rarity.RARE: 50,
-    Rarity.EPIC: 120,
-    Rarity.LEGENDARY: 300
+BLOCKS_REQUIRED_PER_CONSTRUCTION = 50
+ENERGY_COST_PER_CONSTRUCTION = 20
+
+RARITY_BASE_PROBABILITIES = {
+    Rarity.COMMON: 0.60,
+    Rarity.RARE: 0.33,
+    Rarity.EPIC: 0.05,
+    Rarity.LEGENDARY: 0.02
 }
 
-ENERGY_COST_PER_CONSTRUCTION = 20
+RARITY_AVAILABILITY_CHANCES = {
+    Rarity.COMMON: 1.0,
+    Rarity.RARE: 0.70,
+    Rarity.EPIC: 0.30,
+    Rarity.LEGENDARY: 0.15
+}
 
 def get_item_by_id(item_id: str) -> ItemType:
     for item in ITEM_LIBRARY:
