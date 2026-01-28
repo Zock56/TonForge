@@ -154,6 +154,12 @@ async def collect_blocks_for_user(user: dict):
     if not last_collection:
         last_collection = user.get('created_at', datetime.now(timezone.utc))
     
+    if not last_collection:
+        return
+    
+    if isinstance(last_collection, datetime) and last_collection.tzinfo is None:
+        last_collection = last_collection.replace(tzinfo=timezone.utc)
+    
     now = datetime.now(timezone.utc)
     hours_elapsed = (now - last_collection).total_seconds() / 3600
     
