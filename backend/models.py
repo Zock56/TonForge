@@ -70,7 +70,6 @@ class PlaceBlockRequest(BaseModel):
     init_data: str
 
 class StartConstructionRequest(BaseModel):
-    target_rarity: Rarity
     init_data: str
 
 class CompleteConstructionRequest(BaseModel):
