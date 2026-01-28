@@ -286,26 +286,58 @@ const Construction = () => {
               data-testid="construction-result"
               className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-6 space-y-4"
             >
-              <div className="text-center">
-                <h3 className="font-heading text-2xl font-bold text-accent mb-2">Item Crafted!</h3>
-                <h4 className="font-heading text-xl font-bold text-foreground">{result.item.name}</h4>
-                <p className="text-sm text-muted-foreground mb-4">{result.item.description}</p>
-                <div className={`inline-block px-4 py-2 rounded-lg border-2 ${getRarityColor(result.item.rarity)}`}>
-                  <span className="font-heading font-bold uppercase">{result.item.rarity}</span>
+              {result.failed ? (
+                <div className="text-center space-y-4">
+                  <div className="text-6xl">💥</div>
+                  <h3 className="font-heading text-2xl font-bold text-destructive mb-2">Construction Failed!</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    You missed all 3 targets. Try again!
+                  </p>
+                  <button
+                    data-testid="try-again-button"
+                    onClick={startGame}
+                    className="w-full bg-primary text-primary-foreground font-heading font-bold uppercase tracking-wider py-3 px-6 rounded-sm hover:bg-primary/90 transition-all active:scale-95"
+                  >
+                    Try Again
+                  </button>
+                  <button
+                    data-testid="continue-button"
+                    onClick={handleClose}
+                    className="w-full bg-secondary text-secondary-foreground font-heading font-bold uppercase tracking-wider py-3 px-6 rounded-sm hover:bg-secondary/90 transition-all active:scale-95"
+                  >
+                    Back to Dashboard
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <div className="text-center">
+                  <h3 className="font-heading text-2xl font-bold text-accent mb-2">Item Crafted!</h3>
+                  <h4 className="font-heading text-xl font-bold text-foreground">{result.item.name}</h4>
+                  <p className="text-sm text-muted-foreground mb-4">{result.item.description}</p>
+                  <div className={`inline-block px-4 py-2 rounded-lg border-2 ${getRarityColor(result.item.rarity)}`}>
+                    <span className="font-heading font-bold uppercase">{result.item.rarity}</span>
+                  </div>
 
-              <div className="bg-accent/10 p-4 rounded-lg border border-accent/30 text-center">
-                <p className="text-accent font-mono text-2xl font-bold">+{result.item.energy_generation} Energy/Activation</p>
-              </div>
+                  <div className="bg-accent/10 p-4 rounded-lg border border-accent/30 text-center mt-4">
+                    <p className="text-accent font-mono text-2xl font-bold">+{result.item.energy_generation} Energy/Activation</p>
+                  </div>
 
-              <button
-                data-testid="continue-button"
-                onClick={handleClose}
-                className="w-full bg-secondary text-secondary-foreground font-heading font-bold uppercase tracking-wider py-3 px-6 rounded-sm hover:bg-secondary/90 transition-all active:scale-95"
-              >
-                Continue
-              </button>
+                  <div className="flex gap-2 mt-4 text-xs">
+                    {rounds.map((round, i) => (
+                      <div key={i} className={`flex-1 py-2 rounded ${round.hit ? 'bg-accent/20 text-accent' : 'bg-destructive/20 text-destructive'}`}>
+                        Round {i + 1}: {round.hit ? 'HIT' : 'MISS'}
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    data-testid="continue-button"
+                    onClick={handleClose}
+                    className="w-full mt-4 bg-secondary text-secondary-foreground font-heading font-bold uppercase tracking-wider py-3 px-6 rounded-sm hover:bg-secondary/90 transition-all active:scale-95"
+                  >
+                    Continue
+                  </button>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
