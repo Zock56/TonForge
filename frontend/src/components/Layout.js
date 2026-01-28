@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Package, ShoppingBag } from 'lucide-react';
+import { Home, Package, ShoppingBag, Flame } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const Layout = ({ children }) => {
