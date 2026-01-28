@@ -92,6 +92,10 @@ class InitiatePaymentRequest(BaseModel):
     boost_id: str
     init_data: str
 
+class PurchaseEnergyRequest(BaseModel):
+    amount: int
+    init_data: str
+
 class HumanVerificationRequest(BaseModel):
     session_id: str
     init_data: str
