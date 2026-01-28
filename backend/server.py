@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends
+from fastapi import FastAPI, APIRouter, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from dotenv import load_dotenv
@@ -7,19 +7,23 @@ import os
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from bson import ObjectId
+import uuid
 
 from models import (
-    User, UserItem, BoostPurchase, ConstructionAttempt,
-    TelegramAuth, ActivateItemRequest, ConstructionResult,
-    ConvertEnergyRequest, PurchaseSlotRequest, InitiatePaymentRequest,
+    User, UserItem, ConstructionSession, BoostPurchase,
+    TelegramAuth, PlaceBlockRequest, StartConstructionRequest,
+    CompleteConstructionRequest, FuseItemsRequest, ConvertEnergyRequest,
+    PurchaseSlotRequest, InitiatePaymentRequest, HumanVerificationRequest,
     Rarity
 )
 from telegram_auth import validate_telegram_init_data
 from game_logic import (
-    calculate_rarity_from_timing, get_random_item_by_rarity,
-    can_activate_item, calculate_next_activation_time,
-    calculate_slot_price, get_initial_item, get_item_by_id,
-    ITEM_LIBRARY
+    calculate_blocks_generated, determine_rarity_from_performance,
+    get_random_item_by_rarity, detect_bot_behavior, calculate_slot_price,
+    get_initial_item, get_item_by_id, ITEM_LIBRARY, CONSTRUCTION_COSTS,
+    ENERGY_COST_PER_CONSTRUCTION, can_fuse_items, get_next_rarity,
+    get_items_by_rarity
 )
 from ton_service import TONPaymentMonitor, generate_payment_id
 
@@ -36,19 +40,17 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-app = FastAPI(title="Forge TON Realms API")
+app = FastAPI(title="Forge TON Realms API - Refactored")
 api_router = APIRouter(prefix="/api")
 
-ENERGY_CAP_BASE = int(os.getenv('ENERGY_CAP_BASE', 120))
-ENERGY_PER_ACTIVATION = int(os.getenv('ENERGY_PER_ACTIVATION', 40))
-ENERGY_TO_TON_RATE = int(os.getenv('ENERGY_TO_TON_RATE', 100000))
+ENERGY_CAP_BASE = int(os.getenv('ENERGY_CAP_BASE', 100))
 TELEGRAM_CHANNEL = os.getenv('TELEGRAM_CHANNEL', '@forge_ton_realms')
 
 BOOST_PRICES = {
-    'double_next_activation': 0.1,
-    'double_8h': 0.2,
-    'extra_activation_today': 0.15,
-    'auto_activation_2d': 0.3
+    'double_blocks_per_click': 0.1,
+    'auto_build_30min': 0.2,
+    'reduced_cooldown': 0.15,
+    'construction_efficiency': 0.25
 }
 
 async def get_user_from_auth(init_data: str) -> dict:
@@ -70,7 +72,8 @@ async def register_user(auth: TelegramAuth):
                 "telegram_id": existing_user['telegram_id'],
                 "username": existing_user.get('username'),
                 "first_name": existing_user.get('first_name'),
-                "energy": existing_user.get('energy', 0),
+                "blocks": existing_user.get('blocks', 0),
+                "energy": existing_user.get('energy', ENERGY_CAP_BASE),
                 "energy_cap": existing_user.get('energy_cap', ENERGY_CAP_BASE),
                 "inventory_slots": existing_user.get('inventory_slots', 2),
                 "has_completed_onboarding": existing_user.get('has_completed_onboarding', False),
@@ -78,7 +81,6 @@ async def register_user(auth: TelegramAuth):
             }
         }
     
-    # Check if development mode (no real bot token configured)
     bot_token = os.getenv('TELEGRAM_BOT_TOKEN', '')
     is_dev_mode = not bot_token or bot_token == 'your_telegram_bot_token_here'
     
@@ -87,26 +89,24 @@ async def register_user(auth: TelegramAuth):
         'username': user_data.get('username'),
         'first_name': user_data.get('first_name'),
         'ton_wallet': None,
-        'energy': 0,
+        'blocks': 0,
+        'energy': ENERGY_CAP_BASE,
         'energy_cap': ENERGY_CAP_BASE,
         'inventory_slots': 2,
-        'has_completed_onboarding': is_dev_mode,  # Auto-complete in dev mode
+        'has_completed_onboarding': is_dev_mode,
+        'last_blocks_collection': datetime.now(timezone.utc),
         'created_at': datetime.now(timezone.utc),
         'updated_at': datetime.now(timezone.utc)
     }
     
     await db['users'].insert_one(new_user)
     
-    # In dev mode, give starter item automatically
     if is_dev_mode:
         initial_item = get_initial_item()
         user_item = {
             'user_id': new_user['telegram_id'],
             'item_id': initial_item.id,
-            'obtained_at': datetime.now(timezone.utc),
-            'last_activation': None,
-            'can_activate_at': datetime.now(timezone.utc),
-            'activation_count': 0
+            'obtained_at': datetime.now(timezone.utc)
         }
         await db['user_items'].insert_one(user_item)
     
@@ -116,6 +116,7 @@ async def register_user(auth: TelegramAuth):
             "telegram_id": new_user['telegram_id'],
             "username": new_user.get('username'),
             "first_name": new_user.get('first_name'),
+            "blocks": new_user['blocks'],
             "energy": new_user['energy'],
             "energy_cap": new_user['energy_cap'],
             "inventory_slots": new_user['inventory_slots'],
@@ -126,16 +127,49 @@ async def register_user(auth: TelegramAuth):
 @api_router.post("/auth/me")
 async def get_current_user(auth: TelegramAuth):
     user = await get_user_from_auth(auth.init_data)
+    
+    await collect_blocks_for_user(user)
+    
+    updated_user = await db['users'].find_one({'telegram_id': user['telegram_id']})
+    
     return {
-        "telegram_id": user['telegram_id'],
-        "username": user.get('username'),
-        "first_name": user.get('first_name'),
-        "energy": user.get('energy', 0),
-        "energy_cap": user.get('energy_cap', ENERGY_CAP_BASE),
-        "inventory_slots": user.get('inventory_slots', 2),
-        "has_completed_onboarding": user.get('has_completed_onboarding', False),
-        "ton_wallet": user.get('ton_wallet')
+        "telegram_id": updated_user['telegram_id'],
+        "username": updated_user.get('username'),
+        "first_name": updated_user.get('first_name'),
+        "blocks": updated_user.get('blocks', 0),
+        "energy": updated_user.get('energy', ENERGY_CAP_BASE),
+        "energy_cap": updated_user.get('energy_cap', ENERGY_CAP_BASE),
+        "inventory_slots": updated_user.get('inventory_slots', 2),
+        "has_completed_onboarding": updated_user.get('has_completed_onboarding', False),
+        "ton_wallet": updated_user.get('ton_wallet')
     }
+
+async def collect_blocks_for_user(user: dict):
+    last_collection = user.get('last_blocks_collection')
+    if not last_collection:
+        last_collection = user.get('created_at', datetime.now(timezone.utc))
+    
+    now = datetime.now(timezone.utc)
+    hours_elapsed = (now - last_collection).total_seconds() / 3600
+    
+    if hours_elapsed < 0.01:
+        return
+    
+    user_items = await db['user_items'].find({'user_id': user['telegram_id']}).to_list(length=100)
+    
+    blocks_generated = calculate_blocks_generated(user_items, hours_elapsed)
+    
+    if blocks_generated > 0:
+        await db['users'].update_one(
+            {'telegram_id': user['telegram_id']},
+            {
+                '$inc': {'blocks': blocks_generated},
+                '$set': {
+                    'last_blocks_collection': now,
+                    'updated_at': now
+                }
+            }
+        )
 
 @api_router.post("/onboarding/complete")
 async def complete_onboarding(auth: TelegramAuth):
@@ -153,10 +187,7 @@ async def complete_onboarding(auth: TelegramAuth):
     user_item = {
         'user_id': user['telegram_id'],
         'item_id': initial_item.id,
-        'obtained_at': datetime.now(timezone.utc),
-        'last_activation': None,
-        'can_activate_at': datetime.now(timezone.utc),
-        'activation_count': 0
+        'obtained_at': datetime.now(timezone.utc)
     }
     
     await db['user_items'].insert_one(user_item)
@@ -177,7 +208,7 @@ async def complete_onboarding(auth: TelegramAuth):
             "id": initial_item.id,
             "name": initial_item.name,
             "rarity": initial_item.rarity,
-            "energy_generation": initial_item.energy_generation,
+            "blocks_per_hour": initial_item.blocks_per_hour,
             "description": initial_item.description,
             "icon": initial_item.icon
         }
@@ -194,95 +225,207 @@ async def list_user_items(auth: TelegramAuth):
     for user_item in user_items:
         item_type = get_item_by_id(user_item['item_id'])
         if item_type:
-            can_activate = can_activate_item(user_item.get('last_activation'))
-            next_activation = calculate_next_activation_time(user_item.get('last_activation')) if user_item.get('last_activation') else datetime.now(timezone.utc)
-            
             result.append({
                 "instance_id": str(user_item['_id']),
                 "item_id": item_type.id,
                 "name": item_type.name,
                 "rarity": item_type.rarity,
-                "energy_generation": item_type.energy_generation,
+                "blocks_per_hour": item_type.blocks_per_hour,
                 "description": item_type.description,
                 "icon": item_type.icon,
-                "can_activate": can_activate,
-                "last_activation": user_item.get('last_activation'),
-                "next_activation": next_activation,
-                "activation_count": user_item.get('activation_count', 0)
+                "obtained_at": user_item.get('obtained_at')
             })
     
     return {"items": result}
 
-@api_router.post("/items/activate")
-async def activate_item(request: ActivateItemRequest):
-    from bson import ObjectId
-    
+@api_router.post("/construction/start")
+async def start_construction(request: StartConstructionRequest):
     user = await get_user_from_auth(request.init_data)
     
-    try:
-        user_item = await db['user_items'].find_one({'_id': ObjectId(request.item_instance_id)})
-    except:
-        raise HTTPException(status_code=400, detail="Invalid item ID")
+    active_session = await db['construction_sessions'].find_one({
+        'user_id': user['telegram_id'],
+        'is_active': True
+    })
     
-    if not user_item or user_item['user_id'] != user['telegram_id']:
-        raise HTTPException(status_code=404, detail="Item not found")
+    if active_session:
+        raise HTTPException(status_code=400, detail="You already have an active construction")
     
-    if not can_activate_item(user_item.get('last_activation')):
-        raise HTTPException(status_code=400, detail="Item cannot be activated yet")
+    if user.get('energy', 0) < ENERGY_COST_PER_CONSTRUCTION:
+        raise HTTPException(status_code=400, detail=f"Insufficient energy. Need {ENERGY_COST_PER_CONSTRUCTION}")
     
-    item_type = get_item_by_id(user_item['item_id'])
-    if not item_type:
-        raise HTTPException(status_code=404, detail="Item type not found")
+    blocks_required = CONSTRUCTION_COSTS.get(request.target_rarity, 20)
     
-    energy_to_add = item_type.energy_generation
-    current_energy = user.get('energy', 0)
-    energy_cap = user.get('energy_cap', ENERGY_CAP_BASE)
-    
-    new_energy = min(current_energy + energy_to_add, energy_cap)
-    energy_wasted = (current_energy + energy_to_add) - new_energy
-    
-    now = datetime.now(timezone.utc)
-    next_activation = now + timedelta(hours=4)
-    
-    await db['user_items'].update_one(
-        {'_id': user_item['_id']},
-        {
-            '$set': {
-                'last_activation': now,
-                'can_activate_at': next_activation
-            },
-            '$inc': {'activation_count': 1}
-        }
-    )
+    if user.get('blocks', 0) < blocks_required:
+        raise HTTPException(status_code=400, detail=f"Insufficient blocks. Need {blocks_required}")
     
     await db['users'].update_one(
         {'telegram_id': user['telegram_id']},
-        {
-            '$set': {
-                'energy': new_energy,
-                'updated_at': now
+        {'$inc': {'energy': -ENERGY_COST_PER_CONSTRUCTION}}
+    )
+    
+    session = {
+        'user_id': user['telegram_id'],
+        'blocks_placed': 0,
+        'blocks_required': blocks_required,
+        'target_rarity': request.target_rarity,
+        'start_time': datetime.now(timezone.utc),
+        'click_history': [],
+        'is_active': True,
+        'bot_warning_shown': False,
+        'completed_at': None
+    }
+    
+    result = await db['construction_sessions'].insert_one(session)
+    
+    return {
+        "session_id": str(result.inserted_id),
+        "blocks_required": blocks_required,
+        "energy_cost": ENERGY_COST_PER_CONSTRUCTION,
+        "target_rarity": request.target_rarity
+    }
+
+@api_router.post("/construction/place-block")
+async def place_block(request: PlaceBlockRequest):
+    user = await get_user_from_auth(request.init_data)
+    
+    try:
+        session = await db['construction_sessions'].find_one({
+            '_id': ObjectId(request.session_id),
+            'user_id': user['telegram_id'],
+            'is_active': True
+        })
+    except:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Active session not found")
+    
+    if session['blocks_placed'] >= session['blocks_required']:
+        raise HTTPException(status_code=400, detail="Construction already complete")
+    
+    click_history = session.get('click_history', [])
+    click_history.append(request.timestamp)
+    
+    is_bot = detect_bot_behavior(click_history)
+    
+    if is_bot and not session.get('bot_warning_shown'):
+        await db['construction_sessions'].update_one(
+            {'_id': session['_id']},
+            {
+                '$set': {
+                    'bot_warning_shown': True,
+                    'bot_warning_time': datetime.now(timezone.utc)
+                },
+                '$push': {'click_history': request.timestamp}
             }
+        )
+        return {
+            "bot_detected": True,
+            "message": "Suspicious activity detected. Please verify you are human.",
+            "blocks_placed": session['blocks_placed'],
+            "blocks_required": session['blocks_required']
+        }
+    
+    if user.get('blocks', 0) < 1:
+        raise HTTPException(status_code=400, detail="No blocks available")
+    
+    await db['users'].update_one(
+        {'telegram_id': user['telegram_id']},
+        {'$inc': {'blocks': -1}}
+    )
+    
+    new_blocks_placed = session['blocks_placed'] + 1
+    
+    await db['construction_sessions'].update_one(
+        {'_id': session['_id']},
+        {
+            '$set': {'blocks_placed': new_blocks_placed},
+            '$push': {'click_history': request.timestamp}
         }
     )
     
     return {
-        "message": "Item activated successfully",
-        "energy_gained": energy_to_add,
-        "energy_wasted": energy_wasted,
-        "new_energy": new_energy,
-        "energy_cap": energy_cap,
-        "next_activation": next_activation
+        "success": True,
+        "blocks_placed": new_blocks_placed,
+        "blocks_required": session['blocks_required'],
+        "progress": (new_blocks_placed / session['blocks_required']) * 100
     }
 
-@api_router.post("/construction/play")
-async def play_construction(result: ConstructionResult):
-    user = await get_user_from_auth(result.init_data)
+@api_router.post("/construction/verify-human")
+async def verify_human(request: HumanVerificationRequest):
+    user = await get_user_from_auth(request.init_data)
     
-    if result.timing_score < 0 or result.timing_score > 1:
-        raise HTTPException(status_code=400, detail="Invalid timing score")
+    try:
+        session = await db['construction_sessions'].find_one({
+            '_id': ObjectId(request.session_id),
+            'user_id': user['telegram_id'],
+            'is_active': True
+        })
+    except:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
     
-    rarity = calculate_rarity_from_timing(result.timing_score)
-    item = get_random_item_by_rarity(rarity)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    warning_time = session.get('bot_warning_time')
+    if not warning_time:
+        raise HTTPException(status_code=400, detail="No verification required")
+    
+    time_since_warning = (datetime.now(timezone.utc) - warning_time).total_seconds()
+    
+    if time_since_warning > 5:
+        await db['construction_sessions'].update_one(
+            {'_id': session['_id']},
+            {'$set': {'is_active': False}}
+        )
+        raise HTTPException(status_code=400, detail="Verification timeout. Construction cancelled.")
+    
+    await db['construction_sessions'].update_one(
+        {'_id': session['_id']},
+        {
+            '$set': {
+                'bot_warning_shown': False,
+                'bot_warning_time': None,
+                'click_history': []
+            }
+        }
+    )
+    
+    return {"message": "Verification successful. You may continue building."}
+
+@api_router.post("/construction/complete")
+async def complete_construction(request: CompleteConstructionRequest):
+    user = await get_user_from_auth(request.init_data)
+    
+    try:
+        session = await db['construction_sessions'].find_one({
+            '_id': ObjectId(request.session_id),
+            'user_id': user['telegram_id'],
+            'is_active': True
+        })
+    except:
+        raise HTTPException(status_code=400, detail="Invalid session ID")
+    
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    if session['blocks_placed'] < session['blocks_required'] * 0.5:
+        raise HTTPException(status_code=400, detail="Construction not complete enough")
+    
+    click_history = session.get('click_history', [])
+    if len(click_history) > 1:
+        intervals = [click_history[i] - click_history[i-1] for i in range(1, len(click_history))]
+        avg_click_speed = sum(intervals) / len(intervals) if intervals else 1.0
+    else:
+        avg_click_speed = 1.0
+    
+    final_rarity = determine_rarity_from_performance(
+        session['blocks_placed'],
+        session['blocks_required'],
+        avg_click_speed
+    )
+    
+    item = get_random_item_by_rarity(final_rarity)
     
     user_items_count = await db['user_items'].count_documents({'user_id': user['telegram_id']})
     
@@ -292,34 +435,99 @@ async def play_construction(result: ConstructionResult):
     user_item = {
         'user_id': user['telegram_id'],
         'item_id': item.id,
-        'obtained_at': datetime.now(timezone.utc),
-        'last_activation': None,
-        'can_activate_at': datetime.now(timezone.utc),
-        'activation_count': 0
+        'obtained_at': datetime.now(timezone.utc)
     }
     
     await db['user_items'].insert_one(user_item)
     
-    attempt = {
-        'user_id': user['telegram_id'],
-        'timing_score': result.timing_score,
-        'rarity_rolled': rarity,
-        'item_id': item.id,
-        'created_at': datetime.now(timezone.utc)
-    }
-    
-    await db['construction_attempts'].insert_one(attempt)
+    await db['construction_sessions'].update_one(
+        {'_id': session['_id']},
+        {
+            '$set': {
+                'is_active': False,
+                'completed_at': datetime.now(timezone.utc)
+            }
+        }
+    )
     
     return {
-        "rarity": rarity,
+        "rarity": final_rarity,
         "item": {
             "id": item.id,
             "name": item.name,
             "rarity": item.rarity,
-            "energy_generation": item.energy_generation,
+            "blocks_per_hour": item.blocks_per_hour,
             "description": item.description,
             "icon": item.icon
+        },
+        "performance": {
+            "blocks_placed": session['blocks_placed'],
+            "blocks_required": session['blocks_required'],
+            "completion_ratio": session['blocks_placed'] / session['blocks_required']
         }
+    }
+
+@api_router.post("/items/fuse")
+async def fuse_items(request: FuseItemsRequest):
+    user = await get_user_from_auth(request.init_data)
+    
+    if len(request.item_ids) != 5:
+        raise HTTPException(status_code=400, detail="Fusion requires exactly 5 items")
+    
+    items = []
+    for item_id in request.item_ids:
+        try:
+            user_item = await db['user_items'].find_one({
+                '_id': ObjectId(item_id),
+                'user_id': user['telegram_id']
+            })
+            if not user_item:
+                raise HTTPException(status_code=404, detail=f"Item {item_id} not found")
+            
+            item_type = get_item_by_id(user_item['item_id'])
+            if not item_type:
+                raise HTTPException(status_code=404, detail="Item type not found")
+            
+            items.append({
+                '_id': user_item['_id'],
+                'item_id': item_type.id,
+                'rarity': item_type.rarity
+            })
+        except:
+            raise HTTPException(status_code=400, detail="Invalid item ID")
+    
+    can_fuse, error = can_fuse_items(items)
+    if not can_fuse:
+        raise HTTPException(status_code=400, detail=error)
+    
+    current_rarity = items[0]['rarity']
+    next_rarity = get_next_rarity(current_rarity)
+    
+    for item in items:
+        await db['user_items'].delete_one({'_id': item['_id']})
+    
+    new_item = get_random_item_by_rarity(next_rarity)
+    
+    user_item = {
+        'user_id': user['telegram_id'],
+        'item_id': new_item.id,
+        'obtained_at': datetime.now(timezone.utc)
+    }
+    
+    await db['user_items'].insert_one(user_item)
+    
+    return {
+        "message": "Fusion successful!",
+        "result_item": {
+            "id": new_item.id,
+            "name": new_item.name,
+            "rarity": new_item.rarity,
+            "blocks_per_hour": new_item.blocks_per_hour,
+            "description": new_item.description,
+            "icon": new_item.icon
+        },
+        "consumed_rarity": current_rarity,
+        "result_rarity": next_rarity
     }
 
 @api_router.post("/inventory/purchase-slot")
@@ -335,46 +543,6 @@ async def purchase_slot(request: PurchaseSlotRequest):
         "new_slots": current_slots + 1,
         "price_ton": slot_price,
         "note": "Use /payments/initiate-payment with boost_id='inventory_slot' to complete purchase"
-    }
-
-@api_router.post("/energy/convert")
-async def convert_energy(request: ConvertEnergyRequest):
-    user = await get_user_from_auth(request.init_data)
-    
-    if request.amount <= 0:
-        raise HTTPException(status_code=400, detail="Invalid amount")
-    
-    current_energy = user.get('energy', 0)
-    
-    if current_energy < request.amount:
-        raise HTTPException(status_code=400, detail="Insufficient energy")
-    
-    ton_amount = request.amount / ENERGY_TO_TON_RATE
-    
-    await db['users'].update_one(
-        {'telegram_id': user['telegram_id']},
-        {
-            '$set': {
-                'energy': current_energy - request.amount,
-                'updated_at': datetime.now(timezone.utc)
-            }
-        }
-    )
-    
-    conversion_record = {
-        'user_id': user['telegram_id'],
-        'energy_spent': request.amount,
-        'ton_earned': ton_amount,
-        'created_at': datetime.now(timezone.utc)
-    }
-    
-    await db['energy_conversions'].insert_one(conversion_record)
-    
-    return {
-        "message": "Energy converted successfully",
-        "energy_spent": request.amount,
-        "ton_earned": ton_amount,
-        "remaining_energy": current_energy - request.amount
     }
 
 @api_router.post("/payments/initiate-payment")
@@ -411,8 +579,6 @@ async def initiate_payment(request: InitiatePaymentRequest):
 
 @api_router.get("/payments/transaction-status/{transaction_id}")
 async def get_transaction_status(transaction_id: str):
-    from bson import ObjectId
-    
     try:
         transaction = await db['boost_purchases'].find_one({'_id': ObjectId(transaction_id)})
         if not transaction:
@@ -431,10 +597,10 @@ async def get_transaction_status(transaction_id: str):
 async def get_game_config():
     return {
         "energy_cap_base": ENERGY_CAP_BASE,
-        "energy_per_activation": ENERGY_PER_ACTIVATION,
-        "energy_to_ton_rate": ENERGY_TO_TON_RATE,
+        "energy_cost_per_construction": ENERGY_COST_PER_CONSTRUCTION,
         "telegram_channel": TELEGRAM_CHANNEL,
         "boost_prices": BOOST_PRICES,
+        "construction_costs": {k.value: v for k, v in CONSTRUCTION_COSTS.items()},
         "ton_network": os.getenv('TON_NETWORK', 'testnet')
     }
 
@@ -446,7 +612,7 @@ async def get_item_library():
                 "id": item.id,
                 "name": item.name,
                 "rarity": item.rarity,
-                "energy_generation": item.energy_generation,
+                "blocks_per_hour": item.blocks_per_hour,
                 "description": item.description,
                 "icon": item.icon
             }
@@ -473,5 +639,6 @@ async def health_check():
     return {
         "status": "healthy",
         "network": os.getenv('TON_NETWORK', 'testnet'),
-        "channel": TELEGRAM_CHANNEL
+        "channel": TELEGRAM_CHANNEL,
+        "version": "2.0 - Blocks System"
     }
