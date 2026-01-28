@@ -74,10 +74,12 @@ const Shop = () => {
     try {
       const paymentResponse = await axios.post(
         `${API}/payments/initiate-payment`,
-        { boost_id: boost.id },
+        { 
+          boost_id: boost.id,
+          init_data: initData
+        },
         {
-          headers: { 'Content-Type': 'application/json' },
-          params: { init_data: initData }
+          headers: { 'Content-Type': 'application/json' }
         }
       );
 
