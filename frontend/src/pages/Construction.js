@@ -129,30 +129,6 @@ const Construction = () => {
     }
   };
 
-  const handleHoldStart = () => {
-    setIsHolding(true);
-    placeBlock();
-    holdIntervalRef.current = setInterval(() => {
-      placeBlock();
-    }, 100);
-  };
-
-  const handleHoldEnd = () => {
-    setIsHolding(false);
-    if (holdIntervalRef.current) {
-      clearInterval(holdIntervalRef.current);
-      holdIntervalRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (holdIntervalRef.current) {
-        clearInterval(holdIntervalRef.current);
-      }
-    };
-  }, []);
-
   const verifyHuman = async () => {
     try {
       await axios.post(`${API}/construction/verify-human`, {
