@@ -1,0 +1,149 @@
+{
+  "design_system": {
+    "identity": {
+      "name": "Neon Voxel Tycoon",
+      "theme": "Cyberpunk Web3",
+      "tone": "High-Tech, Rewarding, Addictive, Sustainable",
+      "visual_style": "Dark Mode, Neon Accents, Glassmorphism, Hexagonal Patterns"
+    },
+    "typography": {
+      "font_family": {
+        "headings": "Rajdhani, sans-serif",
+        "body": "Chakra Petch, sans-serif",
+        "data": "JetBrains Mono, monospace"
+      },
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "bold": 700
+      },
+      "sizes": {
+        "h1": "text-4xl md:text-5xl font-bold tracking-tighter uppercase",
+        "h2": "text-2xl md:text-3xl font-bold tracking-tight uppercase",
+        "h3": "text-xl font-semibold tracking-wide uppercase",
+        "body": "text-base leading-relaxed",
+        "small": "text-sm text-muted-foreground",
+        "tiny": "text-xs uppercase tracking-widest"
+      }
+    },
+    "colors": {
+      "palette": {
+        "background": "#050505",
+        "foreground": "#E0E0E0",
+        "primary": "#00F0FF",
+        "primary_foreground": "#000000",
+        "secondary": "#BD00FF",
+        "secondary_foreground": "#FFFFFF",
+        "accent": "#00FF94",
+        "accent_foreground": "#000000",
+        "destructive": "#FF2A6D",
+        "muted": "#1A1A1A",
+        "muted_foreground": "#888888",
+        "border": "#333333",
+        "input": "#111111",
+        "ring": "#00F0FF"
+      },
+      "gradients": {
+        "primary": "linear-gradient(135deg, #00F0FF 0%, #0099FF 100%)",
+        "secondary": "linear-gradient(135deg, #BD00FF 0%, #7F00FF 100%)",
+        "accent": "linear-gradient(135deg, #00FF94 0%, #00B8FF 100%)",
+        "glass": "linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%)"
+      }
+    },
+    "layout": {
+      "spacing": {
+        "container_padding": "p-4 md:p-6",
+        "section_gap": "gap-6",
+        "item_gap": "gap-3"
+      },
+      "border_radius": {
+        "default": "rounded-none",
+        "card": "rounded-xl",
+        "button": "rounded-sm"
+      },
+      "grid": {
+        "dashboard": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4",
+        "inventory": "grid grid-cols-2 md:grid-cols-4 gap-3"
+      }
+    },
+    "components": {
+      "buttons": {
+        "primary": "bg-primary text-primary-foreground hover:bg-primary/90 font-bold uppercase tracking-wider clip-path-polygon-[0_0,100%_0,100%_70%,90%_100%,0_100%] transition-all active:scale-95 shadow-[0_0_15px_rgba(0,240,255,0.5)]",
+        "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold uppercase tracking-wider rounded-sm transition-all active:scale-95",
+        "outline": "border border-primary/50 text-primary hover:bg-primary/10 font-bold uppercase tracking-wider rounded-sm transition-all active:scale-95",
+        "ghost": "hover:bg-white/5 text-foreground font-medium uppercase tracking-wide rounded-sm transition-all"
+      },
+      "cards": {
+        "base": "bg-black/40 backdrop-blur-xl border border-white/10 shadow-xl relative overflow-hidden group",
+        "hover_effect": "hover:border-primary/50 transition-colors duration-300",
+        "glass": "bg-white/5 backdrop-blur-md border border-white/10"
+      },
+      "inputs": {
+        "default": "bg-black/50 border-white/20 focus:border-primary focus:ring-1 focus:ring-primary/50 text-foreground placeholder:text-muted-foreground rounded-sm"
+      }
+    },
+    "assets": {
+      "images": {
+        "background_main": "https://images.unsplash.com/photo-1701377000907-64f247c931f0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwzfHxjeWJlcnB1bmslMjBjaXR5JTIwbmVvbiUyMG5pZ2h0JTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3Njk2MTcwOTZ8MA&ixlib=rb-4.1.0&q=85",
+        "energy_icon": "https://images.pexels.com/photos/7445027/pexels-photo-7445027.jpeg",
+        "rare_item_placeholder": "https://images.unsplash.com/photo-1746050887217-8869b0145b9b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHwyfHx2b3hlbCUyMHNjaS1maSUyMGNyYXRlJTIwZ2xvd2luZ3xlbnwwfHx8fDE3Njk2MTcwOTJ8MA&ixlib=rb-4.1.0&q=85",
+        "ton_logo": "https://ton.org/download/ton_symbol.svg"
+      },
+      "icons": {
+        "library": "lucide-react",
+        "style": "stroke-1.5"
+      }
+    },
+    "animations": {
+      "transitions": "transition-all duration-200 ease-out",
+      "hover": "hover:scale-[1.02] active:scale-[0.98]",
+      "page_transition": {
+        "initial": { "opacity": 0, "y": 20 },
+        "animate": { "opacity": 1, "y": 0 },
+        "exit": { "opacity": 0, "y": -20 }
+      }
+    }
+  },
+  "implementation_guide": {
+    "setup_steps": [
+      "Install dependencies: `npm install framer-motion lucide-react clsx tailwind-merge @tonconnect/ui-react`",
+      "Update `tailwind.config.js` with the color palette and font families.",
+      "Add Google Fonts (Rajdhani, Chakra Petch, JetBrains Mono) to `index.html` or `index.css`.",
+      "Create a `Layout` component that handles the background image overlay and bottom navigation.",
+      "Implement `TonConnectUIProvider` at the root level."
+    ],
+    "page_specifics": {
+      "dashboard": {
+        "layout": "Vertical stack. Top: User Stats (Energy, TON). Center: Active Items Grid. Bottom: 'Construct' CTA.",
+        "key_elements": "Energy bar must be prominent with a neon glow. Active items should pulse slowly."
+      },
+      "inventory": {
+        "layout": "Grid of slots. Locked slots should look 'disabled' with a lock icon and price.",
+        "interactions": "Tap item to see details/activate. Long press to sell (if applicable)."
+      },
+      "construction_minigame": {
+        "visuals": "Overlay modal. Horizontal bar with a moving cursor. 'Hit' zone in the center.",
+        "feedback": "Success = Green flash + Haptic. Fail = Red shake."
+      },
+      "rarity_wheel": {
+        "visuals": "Spinning animation using Framer Motion. Reveal card with 'God Rays' effect.",
+        "colors": {
+          "common": "text-gray-400 border-gray-400",
+          "rare": "text-blue-400 border-blue-400 shadow-blue-500/50",
+          "epic": "text-purple-400 border-purple-400 shadow-purple-500/50",
+          "legendary": "text-yellow-400 border-yellow-400 shadow-yellow-500/50"
+        }
+      },
+      "shop": {
+        "layout": "List of boost cards. Price in TON prominent.",
+        "highlight": "Best value item should have a 'Recommended' badge."
+      }
+    },
+    "universal_rules": [
+      "Mobile-first: Always test layout on narrow widths (320px-400px).",
+      "Touch targets: Buttons must be at least 44px height.",
+      "Feedback: Every tap must have visual feedback (ripple or scale).",
+      "Data-testid: All interactive elements must have `data-testid` attributes."
+    ]
+  }
+}
