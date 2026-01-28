@@ -59,15 +59,19 @@ class TelegramAuth(BaseModel):
 
 class ActivateItemRequest(BaseModel):
     item_instance_id: str
+    init_data: str
 
 class ConstructionResult(BaseModel):
     timing_score: float
+    init_data: str
 
 class ConvertEnergyRequest(BaseModel):
     amount: int
+    init_data: str
 
 class PurchaseSlotRequest(BaseModel):
-    pass
+    init_data: str
 
 class InitiatePaymentRequest(BaseModel):
     boost_id: str
+    init_data: str
