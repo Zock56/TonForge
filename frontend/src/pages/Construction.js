@@ -326,20 +326,12 @@ const Construction = () => {
               </div>
 
               <button
-                data-testid="hold-to-build-button"
-                onMouseDown={handleHoldStart}
-                onMouseUp={handleHoldEnd}
-                onMouseLeave={handleHoldEnd}
-                onTouchStart={handleHoldStart}
-                onTouchEnd={handleHoldEnd}
+                data-testid="place-block-button"
+                onClick={placeBlock}
                 disabled={!user || user.blocks < 1}
-                className={`w-full py-6 rounded-lg font-heading font-bold uppercase tracking-wider text-lg transition-all ${
-                  isHolding 
-                    ? 'bg-accent/80 scale-95' 
-                    : 'bg-primary hover:bg-primary/90'
-                } text-black disabled:opacity-50 disabled:cursor-not-allowed`}
+                className="w-full py-6 rounded-lg font-heading font-bold uppercase tracking-wider text-lg transition-all bg-primary hover:bg-primary/90 active:scale-95 text-black disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isHolding ? 'Building...' : 'Hold to Build'}
+                Place Block
               </button>
             </div>
           </div>
