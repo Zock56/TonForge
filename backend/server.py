@@ -306,8 +306,8 @@ async def play_construction(result: ConstructionResult):
     }
 
 @api_router.post("/inventory/purchase-slot")
-async def purchase_slot(request: PurchaseSlotRequest, auth: TelegramAuth):
-    user = await get_user_from_auth(auth.init_data)
+async def purchase_slot(request: PurchaseSlotRequest):
+    user = await get_user_from_auth(request.init_data)
     
     current_slots = user.get('inventory_slots', 2)
     slot_price = calculate_slot_price(current_slots)
@@ -321,8 +321,8 @@ async def purchase_slot(request: PurchaseSlotRequest, auth: TelegramAuth):
     }
 
 @api_router.post("/energy/convert")
-async def convert_energy(request: ConvertEnergyRequest, auth: TelegramAuth):
-    user = await get_user_from_auth(auth.init_data)
+async def convert_energy(request: ConvertEnergyRequest):
+    user = await get_user_from_auth(request.init_data)
     
     if request.amount <= 0:
         raise HTTPException(status_code=400, detail="Invalid amount")
@@ -361,8 +361,8 @@ async def convert_energy(request: ConvertEnergyRequest, auth: TelegramAuth):
     }
 
 @api_router.post("/payments/initiate-payment")
-async def initiate_payment(request: InitiatePaymentRequest, auth: TelegramAuth):
-    user = await get_user_from_auth(auth.init_data)
+async def initiate_payment(request: InitiatePaymentRequest):
+    user = await get_user_from_auth(request.init_data)
     
     if request.boost_id not in BOOST_PRICES:
         raise HTTPException(status_code=400, detail="Invalid boost ID")
