@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
 import Shop from './pages/Shop';
 import Construction from './pages/Construction';
+import Fusion from './pages/Fusion';
 import '@/index.css';
 
 const manifestUrl = process.env.REACT_APP_TON_MANIFEST_URL || 
