@@ -9,6 +9,7 @@ const Layout = ({ children }) => {
   const navItems = [
     { icon: Home, label: 'Dashboard', path: '/dashboard', testId: 'nav-dashboard' },
     { icon: Package, label: 'Inventory', path: '/inventory', testId: 'nav-inventory' },
+    { icon: Flame, label: 'Fusion', path: '/fusion', testId: 'nav-fusion' },
     { icon: ShoppingBag, label: 'Shop', path: '/shop', testId: 'nav-shop' }
   ];
 
