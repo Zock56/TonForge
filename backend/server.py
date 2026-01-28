@@ -594,12 +594,14 @@ async def get_transaction_status(transaction_id: str):
 
 @api_router.get("/game/config")
 async def get_game_config():
+    from game_logic import BLOCKS_REQUIRED_PER_CONSTRUCTION
+    
     return {
         "energy_cap_base": ENERGY_CAP_BASE,
         "energy_cost_per_construction": ENERGY_COST_PER_CONSTRUCTION,
+        "blocks_required_per_construction": BLOCKS_REQUIRED_PER_CONSTRUCTION,
         "telegram_channel": TELEGRAM_CHANNEL,
         "boost_prices": BOOST_PRICES,
-        "construction_costs": {k.value: v for k, v in CONSTRUCTION_COSTS.items()},
         "ton_network": os.getenv('TON_NETWORK', 'testnet')
     }
 
