@@ -1,53 +1,65 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { TonConnectUIProvider } from '@tonconnect/ui-react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import Layout from './components/Layout';
+import Onboarding from './components/Onboarding';
+import Dashboard from './pages/Dashboard';
+import Inventory from './pages/Inventory';
+import Shop from './pages/Shop';
+import Construction from './pages/Construction';
+import '@/index.css';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const manifestUrl = process.env.REACT_APP_TON_MANIFEST_URL || 
+  'https://yourdomain.com/tonconnect-manifest.json';
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+function AppContent() {
+  const { user, loading } = useAuth();
+  const [showOnboarding, setShowOnboarding] = React.useState(false);
 
   useEffect(() => {
-    helloWorldApi();
-  }, []);
+    if (!loading && user) {
+      setShowOnboarding(!user.has_completed_onboarding);
+    }
+  }, [user, loading]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center space-y-4">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="font-heading text-xl text-primary uppercase tracking-wider">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (showOnboarding) {
+    return <Onboarding onComplete={() => setShowOnboarding(false)} />;
+  }
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
+    <Layout>
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/inventory" element={<Inventory />} />
+        <Route path="/shop" element={<Shop />} />
+        <Route path="/construct" element={<Construction />} />
+      </Routes>
+    </Layout>
   );
-};
+}
 
 function App() {
   return (
-    <div className="App">
+    <TonConnectUIProvider manifestUrl={manifestUrl}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
       </BrowserRouter>
-    </div>
+    </TonConnectUIProvider>
   );
 }
 
