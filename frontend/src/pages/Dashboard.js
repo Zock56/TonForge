@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Zap, Play, ArrowRight } from 'lucide-react';
+import { Zap, Box, Play, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -9,11 +9,11 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
 const API = BACKEND_URL.includes('__BACKEND_URL__') ? '/api' : `${BACKEND_URL}/api`;
 
 const Dashboard = () => {
-  const { user, refreshUser, initData } = useAuth();
+  const { user, refreshUser, initData, collectBlocks } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activating, setActivating] = useState(null);
+  const [collecting, setCollecting] = useState(false);
 
   useEffect(() => {
     loadItems();
@@ -32,32 +32,19 @@ const Dashboard = () => {
     }
   };
 
-  const handleActivateItem = async (itemInstanceId) => {
-    setActivating(itemInstanceId);
+  const handleCollectBlocks = async () => {
+    setCollecting(true);
     try {
-      const response = await axios.post(`${API}/items/activate`, {
-        item_instance_id: itemInstanceId,
-        init_data: initData
-      }, {
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-
-      await refreshUser();
-      await loadItems();
-      
-      alert(`+${response.data.energy_gained} Energy!${response.data.energy_wasted > 0 ? ` (${response.data.energy_wasted} wasted - cap reached)` : ''}`);
+      await collectBlocks();
     } catch (error) {
-      console.error('Activation failed:', error);
-      alert(error.response?.data?.detail || 'Failed to activate item');
+      console.error('Failed to collect blocks:', error);
     } finally {
-      setActivating(null);
+      setCollecting(false);
     }
   };
 
+  const totalBlocksPerHour = items.reduce((sum, item) => sum + item.blocks_per_hour, 0);
   const energyPercentage = user ? (user.energy / user.energy_cap) * 100 : 0;
-  const activeItems = items.filter(item => item.can_activate);
 
   return (
     <div className="flex-1 p-4 space-y-6">
@@ -72,61 +59,79 @@ const Dashboard = () => {
         <p className="text-muted-foreground text-sm">Welcome, {user?.first_name}</p>
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        data-testid="energy-display"
-        className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-6 shadow-neon-primary"
-      >
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Zap className="w-6 h-6 text-accent" />
-            <span className="font-heading text-lg font-bold uppercase">Energy</span>
+      <div className="grid grid-cols-2 gap-3">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          data-testid="blocks-display"
+          className="bg-black/60 backdrop-blur-xl border border-accent/30 rounded-xl p-4 shadow-neon-accent"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Box className="w-5 h-5 text-accent" />
+              <span className="font-heading text-sm font-bold uppercase">Blocks</span>
+            </div>
+            <button
+              data-testid="collect-blocks-button"
+              onClick={handleCollectBlocks}
+              disabled={collecting}
+              className="text-accent hover:text-accent/80 transition-colors active:scale-95"
+            >
+              <RefreshCw className={`w-4 h-4 ${collecting ? 'animate-spin' : ''}`} />
+            </button>
           </div>
-          <span className="font-mono text-2xl font-bold text-primary">
+          <div className="font-mono text-3xl font-bold text-accent">
+            {user?.blocks || 0}
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">
+            +{totalBlocksPerHour}/hour
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          data-testid="energy-display"
+          className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-4 shadow-neon-primary"
+        >
+          <div className="flex items-center gap-2 mb-2">
+            <Zap className="w-5 h-5 text-primary" />
+            <span className="font-heading text-sm font-bold uppercase">Energy</span>
+          </div>
+          <div className="font-mono text-3xl font-bold text-primary">
             {user?.energy || 0}
-          </span>
-        </div>
+          </div>
+          <div className="relative h-2 bg-black/50 rounded-full overflow-hidden border border-white/10 mt-2">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${energyPercentage}%` }}
+              transition={{ duration: 0.5 }}
+              className="absolute inset-y-0 left-0 bg-gradient-to-r from-primary to-accent rounded-full"
+            />
+          </div>
+        </motion.div>
+      </div>
 
-        <div className="relative h-4 bg-black/50 rounded-full overflow-hidden border border-white/10">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${energyPercentage}%` }}
-            transition={{ duration: 0.5 }}
-            className="absolute inset-y-0 left-0 bg-gradient-to-r from-primary to-accent rounded-full"
-            style={{
-              boxShadow: '0 0 10px rgba(0, 240, 255, 0.5)'
-            }}
-          />
-        </div>
-
-        <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-          <span>Cap: {user?.energy_cap || 120}</span>
-          <span>{energyPercentage.toFixed(1)}%</span>
-        </div>
-      </motion.div>
-
-      {activeItems.length > 0 && (
+      {items.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="space-y-3"
         >
           <h2 className="font-heading text-xl font-bold text-secondary uppercase tracking-tight">
-            Ready to Activate
+            Your Items
           </h2>
 
           <div className="grid grid-cols-1 gap-3">
-            {activeItems.map((item) => {
-              const Icon = require('lucide-react')[item.icon] || Zap;
+            {items.map((item) => {
+              const Icon = require('lucide-react')[item.icon] || Box;
               
               return (
                 <motion.div
                   key={item.instance_id}
                   data-testid={`item-${item.item_id}`}
                   whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-4 hover:border-primary/50 transition-all"
+                  className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-4 hover:border-accent/50 transition-all"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -146,18 +151,18 @@ const Dashboard = () => {
                       
                       <div>
                         <h3 className="font-heading font-bold text-foreground">{item.name}</h3>
-                        <p className="text-xs text-accent font-mono">+{item.energy_generation} Energy</p>
+                        <p className="text-xs text-accent font-mono">+{item.blocks_per_hour} Blocks/h</p>
                       </div>
                     </div>
 
-                    <button
-                      data-testid={`activate-${item.item_id}-button`}
-                      onClick={() => handleActivateItem(item.instance_id)}
-                      disabled={activating === item.instance_id}
-                      className="bg-primary text-primary-foreground font-heading font-bold uppercase tracking-wider py-2 px-4 rounded-sm hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                    >
-                      {activating === item.instance_id ? 'Activating...' : 'Activate'}
-                    </button>
+                    <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                      item.rarity === 'legendary' ? 'bg-yellow-500/20 text-yellow-400' :
+                      item.rarity === 'epic' ? 'bg-purple-500/20 text-purple-400' :
+                      item.rarity === 'rare' ? 'bg-blue-500/20 text-blue-400' :
+                      'bg-gray-500/20 text-gray-400'
+                    }`}>
+                      {item.rarity}
+                    </div>
                   </div>
                 </motion.div>
               );
@@ -175,17 +180,20 @@ const Dashboard = () => {
       >
         <Play className="w-5 h-5" />
         Start Construction
-        <ArrowRight className="w-5 h-5" />
       </motion.button>
 
-      <div className="grid grid-cols-2 gap-3 text-center">
-        <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-4">
+      <div className="grid grid-cols-3 gap-3 text-center">
+        <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-3">
           <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Items</p>
-          <p className="font-mono text-2xl font-bold text-foreground">{items.length}</p>
+          <p className="font-mono text-xl font-bold text-foreground">{items.length}</p>
         </div>
-        <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-4">
+        <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-3">
           <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Slots</p>
-          <p className="font-mono text-2xl font-bold text-foreground">{items.length}/{user?.inventory_slots || 2}</p>
+          <p className="font-mono text-xl font-bold text-foreground">{items.length}/{user?.inventory_slots || 2}</p>
+        </div>
+        <div className="bg-black/40 backdrop-blur-xl border border-white/10 rounded-lg p-3">
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">B/h</p>
+          <p className="font-mono text-xl font-bold text-accent">{totalBlocksPerHour}</p>
         </div>
       </div>
     </div>
