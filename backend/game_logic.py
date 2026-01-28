@@ -48,55 +48,50 @@ def calculate_blocks_generated(user_items: list, hours_elapsed: float) -> int:
             total_blocks += int(item_type.blocks_per_hour * hours_elapsed)
     return total_blocks
 
-def determine_rarity_from_performance(blocks_placed: int, blocks_required: int, avg_click_speed: float) -> Rarity:
-    completion_ratio = blocks_placed / blocks_required
+def generate_available_rarities() -> dict:
+    """
+    Generate which rarities are available for this construction.
+    Returns a dict with probabilities for available rarities.
+    """
+    available = {}
     
-    if completion_ratio < 0.5:
+    for rarity, chance in RARITY_AVAILABILITY_CHANCES.items():
+        if random.random() < chance:
+            available[rarity.value] = RARITY_BASE_PROBABILITIES[rarity]
+    
+    if not available:
+        available[Rarity.COMMON.value] = 1.0
+    
+    return available
+
+def determine_final_rarity(available_rarities: dict) -> Rarity:
+    """
+    Determine final rarity from available rarities using base probabilities.
+    Normalizes probabilities to 100%.
+    """
+    if not available_rarities:
         return Rarity.COMMON
     
-    is_slow_and_steady = avg_click_speed > 0.3 and avg_click_speed < 1.5
+    total = sum(available_rarities.values())
+    
+    normalized = {k: v / total for k, v in available_rarities.items()}
     
     roll = random.random()
+    cumulative = 0.0
     
-    if completion_ratio >= 0.95 and is_slow_and_steady:
-        if roll < 0.02:
-            return Rarity.LEGENDARY
-        elif roll < 0.15:
-            return Rarity.EPIC
-        elif roll < 0.40:
-            return Rarity.RARE
-        else:
-            return Rarity.COMMON
+    for rarity_str, prob in normalized.items():
+        cumulative += prob
+        if roll <= cumulative:
+            return Rarity(rarity_str)
     
-    elif completion_ratio >= 0.85:
-        if roll < 0.01:
-            return Rarity.LEGENDARY
-        elif roll < 0.10:
-            return Rarity.EPIC
-        elif roll < 0.30:
-            return Rarity.RARE
-        else:
-            return Rarity.COMMON
-    
-    elif completion_ratio >= 0.70:
-        if roll < 0.005:
-            return Rarity.LEGENDARY
-        elif roll < 0.05:
-            return Rarity.EPIC
-        elif roll < 0.20:
-            return Rarity.RARE
-        else:
-            return Rarity.COMMON
-    
-    else:
-        if roll < 0.001:
-            return Rarity.LEGENDARY
-        elif roll < 0.02:
-            return Rarity.EPIC
-        elif roll < 0.10:
-            return Rarity.RARE
-        else:
-            return Rarity.COMMON
+    return Rarity.COMMON
+
+def determine_rarity_from_performance(blocks_placed: int, blocks_required: int, avg_click_speed: float) -> Rarity:
+    """
+    Legacy function - now just returns common.
+    Actual rarity is determined by available_rarities in session.
+    """
+    return Rarity.COMMON
 
 def get_random_item_by_rarity(rarity: Rarity) -> ItemType:
     items_of_rarity = get_items_by_rarity(rarity)
