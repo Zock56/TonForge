@@ -45,6 +45,7 @@ function AppContent() {
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/inventory" element={<Inventory />} />
+        <Route path="/fusion" element={<Fusion />} />
         <Route path="/shop" element={<Shop />} />
         <Route path="/construct" element={<Construction />} />
       </Routes>
