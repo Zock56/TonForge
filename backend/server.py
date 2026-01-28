@@ -258,8 +258,8 @@ async def activate_item(request: ActivateItemRequest):
     }
 
 @api_router.post("/construction/play")
-async def play_construction(result: ConstructionResult, auth: TelegramAuth):
-    user = await get_user_from_auth(auth.init_data)
+async def play_construction(result: ConstructionResult):
+    user = await get_user_from_auth(result.init_data)
     
     if result.timing_score < 0 or result.timing_score > 1:
         raise HTTPException(status_code=400, detail="Invalid timing score")
