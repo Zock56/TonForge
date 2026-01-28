@@ -35,16 +35,20 @@ const Dashboard = () => {
   const handleActivateItem = async (itemInstanceId) => {
     setActivating(itemInstanceId);
     try {
-      const response = await axios.post(`${API}/items/activate`, {
-        item_instance_id: itemInstanceId
-      }, {
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        params: {
-          init_data: initData
+      const requestBody = {
+        item_instance_id: itemInstanceId,
+        init_data: initData
+      };
+      
+      const response = await axios.post(
+        `${API}/items/activate?init_data=${encodeURIComponent(initData)}`,
+        { item_instance_id: itemInstanceId },
+        {
+          headers: {
+            'Content-Type': 'application/json'
+          }
         }
-      });
+      );
 
       await refreshUser();
       await loadItems();
