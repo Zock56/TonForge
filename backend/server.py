@@ -197,10 +197,10 @@ async def list_user_items(auth: TelegramAuth):
     return {"items": result}
 
 @api_router.post("/items/activate")
-async def activate_item(request: ActivateItemRequest, auth: TelegramAuth):
+async def activate_item(request: ActivateItemRequest):
     from bson import ObjectId
     
-    user = await get_user_from_auth(auth.init_data)
+    user = await get_user_from_auth(request.init_data)
     
     try:
         user_item = await db['user_items'].find_one({'_id': ObjectId(request.item_instance_id)})
