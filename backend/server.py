@@ -15,7 +15,7 @@ from models import (
     TelegramAuth, PlaceBlockRequest, StartConstructionRequest,
     CompleteConstructionRequest, FuseItemsRequest, ConvertEnergyRequest,
     PurchaseSlotRequest, InitiatePaymentRequest, HumanVerificationRequest,
-    Rarity
+    PurchaseEnergyRequest, Rarity
 )
 from telegram_auth import validate_telegram_init_data
 from game_logic import (
