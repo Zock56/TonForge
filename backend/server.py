@@ -701,11 +701,41 @@ app.add_middleware(
 async def shutdown_db_client():
     client.close()
 
-@app.get("/health")
+@api_router.get("/health")
 async def health_check():
     return {
         "status": "healthy",
         "network": os.getenv('TON_NETWORK', 'testnet'),
         "channel": TELEGRAM_CHANNEL,
         "version": "2.0 - Blocks System"
+    }
+
+@api_router.post("/dev/update-resources")
+async def update_dev_resources(auth: TelegramAuth):
+    bot_token = os.getenv('TELEGRAM_BOT_TOKEN', '')
+    is_dev_mode = not bot_token or bot_token == 'your_telegram_bot_token_here'
+    
+    if not is_dev_mode:
+        raise HTTPException(status_code=403, detail="Only available in dev mode")
+    
+    user = await get_user_from_auth(auth.init_data)
+    
+    await db['users'].update_one(
+        {'telegram_id': user['telegram_id']},
+        {
+            '$set': {
+                'blocks': 10000,
+                'energy': 10000,
+                'energy_cap': 10000,
+                'updated_at': datetime.now(timezone.utc)
+            }
+        }
+    )
+    
+    updated_user = await db['users'].find_one({'telegram_id': user['telegram_id']})
+    
+    return {
+        "message": "Resources updated",
+        "blocks": updated_user['blocks'],
+        "energy": updated_user['energy']
     }
