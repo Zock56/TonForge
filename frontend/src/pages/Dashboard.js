@@ -43,6 +43,18 @@ const Dashboard = () => {
     }
   };
 
+  const handleDevUpdate = async () => {
+    try {
+      const response = await axios.post(`${API}/dev/update-resources`, {
+        init_data: initData
+      });
+      alert(`Resources updated! Blocks: ${response.data.blocks}, Energy: ${response.data.energy}`);
+      await refreshUser();
+    } catch (error) {
+      console.error('Failed to update resources:', error);
+    }
+  };
+
   const totalBlocksPerHour = items.reduce((sum, item) => sum + item.blocks_per_hour, 0);
   const energyPercentage = user ? (user.energy / user.energy_cap) * 100 : 0;
 
