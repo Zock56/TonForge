@@ -22,8 +22,6 @@ const Construction = () => {
   const [botCountdown, setBotCountdown] = useState(5);
   const [config, setConfig] = useState(null);
   const [placedBlocks, setPlacedBlocks] = useState([]);
-  const [isHolding, setIsHolding] = useState(false);
-  const holdIntervalRef = useRef(null);
 
   useEffect(() => {
     loadConfig();
