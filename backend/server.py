@@ -44,12 +44,15 @@ api_router = APIRouter(prefix="/api")
 
 ENERGY_CAP_BASE = int(os.getenv('ENERGY_CAP_BASE', 100))
 TELEGRAM_CHANNEL = os.getenv('TELEGRAM_CHANNEL', '@forge_ton_realms')
+ENERGY_RECHARGE_HOURS = 24
+ENERGY_RECHARGE_AMOUNT = 100
 
 BOOST_PRICES = {
     'double_blocks_per_click': 0.1,
     'auto_build_30min': 0.2,
-    'reduced_cooldown': 0.15,
-    'construction_efficiency': 0.25
+    'increased_rarity_chance': 0.25,
+    'extra_energy_100': 0.05,
+    'extra_energy_500': 0.2
 }
 
 async def get_user_from_auth(init_data: str) -> dict:
