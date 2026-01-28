@@ -181,6 +181,12 @@ async def recharge_energy_for_user(user: dict):
     if not last_recharge:
         last_recharge = user.get('created_at', datetime.now(timezone.utc))
     
+    if not last_recharge:
+        return
+    
+    if isinstance(last_recharge, datetime) and last_recharge.tzinfo is None:
+        last_recharge = last_recharge.replace(tzinfo=timezone.utc)
+    
     now = datetime.now(timezone.utc)
     hours_since_recharge = (now - last_recharge).total_seconds() / 3600
     
