@@ -70,10 +70,10 @@ const Construction = () => {
     
     try {
       const response = await axios.post(`${API}/construction/play`, {
-        timing_score: timingScore
+        timing_score: timingScore,
+        init_data: initData
       }, {
-        headers: { 'Content-Type': 'application/json' },
-        params: { init_data: initData }
+        headers: { 'Content-Type': 'application/json' }
       });
       
       setResult(response.data);
