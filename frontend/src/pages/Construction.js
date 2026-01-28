@@ -14,12 +14,16 @@ const Construction = () => {
   const [gameState, setGameState] = useState('ready');
   const [position, setPosition] = useState(0);
   const [direction, setDirection] = useState(1);
+  const [currentRound, setCurrentRound] = useState(0);
+  const [rounds, setRounds] = useState([]);
+  const [targetZone, setTargetZone] = useState({ min: 45, max: 55 });
   const [result, setResult] = useState(null);
   const [showWheel, setShowWheel] = useState(false);
   const animationRef = useRef(null);
+  const directionRef = useRef(1);
 
-  const TARGET_ZONE = { min: 45, max: 55 };
   const SPEED = 0.8;
+  const TOTAL_ROUNDS = 3;
 
   useEffect(() => {
     if (gameState === 'playing') {
@@ -34,14 +38,14 @@ const Construction = () => {
 
   const animate = () => {
     setPosition(prev => {
-      let newPos = prev + (direction * SPEED);
+      let newPos = prev + (directionRef.current * SPEED);
       
       if (newPos >= 100) {
         newPos = 100;
-        setDirection(-1);
+        directionRef.current = -1;
       } else if (newPos <= 0) {
         newPos = 0;
-        setDirection(1);
+        directionRef.current = 1;
       }
       
       return newPos;
@@ -50,27 +54,72 @@ const Construction = () => {
     animationRef.current = requestAnimationFrame(animate);
   };
 
+  const generateTargetZone = () => {
+    const zoneSize = 5 + Math.random() * 15;
+    const minPos = Math.random() * (100 - zoneSize);
+    return {
+      min: minPos,
+      max: minPos + zoneSize
+    };
+  };
+
   const startGame = () => {
     setGameState('playing');
     setPosition(0);
     setDirection(1);
+    directionRef.current = 1;
+    setCurrentRound(0);
+    setRounds([]);
     setResult(null);
+    setTargetZone(generateTargetZone());
   };
 
-  const stopGame = async () => {
+  const stopGame = () => {
     if (animationRef.current) {
       cancelAnimationFrame(animationRef.current);
     }
     
+    const isInZone = position >= targetZone.min && position <= targetZone.max;
+    const zoneCenter = (targetZone.min + targetZone.max) / 2;
+    const distanceFromCenter = Math.abs(position - zoneCenter);
+    const zoneRadius = (targetZone.max - targetZone.min) / 2;
+    const timingScore = isInZone ? Math.max(0, 1 - (distanceFromCenter / zoneRadius)) : 0;
+    
+    const newRounds = [...rounds, { score: timingScore, hit: isInZone }];
+    setRounds(newRounds);
+    
+    if (currentRound + 1 < TOTAL_ROUNDS) {
+      setCurrentRound(currentRound + 1);
+      setPosition(0);
+      setDirection(1);
+      directionRef.current = 1;
+      setTargetZone(generateTargetZone());
+      setTimeout(() => {
+        setGameState('playing');
+      }, 500);
+    } else {
+      finishGame(newRounds);
+    }
+    
+    setGameState('waiting');
+  };
+
+  const finishGame = async (finalRounds) => {
     setGameState('processing');
     
-    const isInZone = position >= TARGET_ZONE.min && position <= TARGET_ZONE.max;
-    const distanceFromCenter = Math.abs(position - 50);
-    const timingScore = Math.max(0, 1 - (distanceFromCenter / 50));
+    const successfulHits = finalRounds.filter(r => r.hit);
+    
+    if (successfulHits.length === 0) {
+      setResult({ failed: true });
+      setGameState('finished');
+      return;
+    }
+    
+    const averageScore = successfulHits.reduce((sum, r) => sum + r.score, 0) / successfulHits.length;
     
     try {
       const response = await axios.post(`${API}/construction/play`, {
-        timing_score: timingScore,
+        timing_score: averageScore,
         init_data: initData
       }, {
         headers: { 'Content-Type': 'application/json' }
