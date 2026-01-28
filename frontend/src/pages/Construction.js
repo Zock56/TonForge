@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { X, Box, Zap, AlertTriangle, Sparkles } from 'lucide-react';
+import { X, Zap, AlertTriangle, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -22,6 +22,8 @@ const Construction = () => {
   const [botCountdown, setBotCountdown] = useState(5);
   const [config, setConfig] = useState(null);
   const [placedBlocks, setPlacedBlocks] = useState([]);
+  const [isHolding, setIsHolding] = useState(false);
+  const holdIntervalRef = useRef(null);
 
   useEffect(() => {
     loadConfig();
@@ -68,7 +70,7 @@ const Construction = () => {
       if (response.data.blocks_placed > 0) {
         const blocks = [];
         for (let i = 0; i < response.data.blocks_placed; i++) {
-          blocks.push({ id: i, x: (i % 10) * 10, y: Math.floor(i / 10) * 10 });
+          blocks.push(createBlockPosition(i));
         }
         setPlacedBlocks(blocks);
       }
@@ -80,8 +82,22 @@ const Construction = () => {
     }
   };
 
+  const createBlockPosition = (index) => {
+    const layer = Math.floor(index / 9);
+    const posInLayer = index % 9;
+    const row = Math.floor(posInLayer / 3);
+    const col = posInLayer % 3;
+    
+    return {
+      id: index,
+      x: (col - 1) * 35,
+      y: (row - 1) * 35,
+      z: layer * 35
+    };
+  };
+
   const placeBlock = async () => {
-    if (!sessionId) return;
+    if (!sessionId || !user || user.blocks < 1) return;
 
     try {
       const response = await axios.post(`${API}/construction/place-block`, {
@@ -99,11 +115,7 @@ const Construction = () => {
       const newBlocksPlaced = response.data.blocks_placed;
       setBlocksPlaced(newBlocksPlaced);
       
-      const newBlock = {
-        id: newBlocksPlaced - 1,
-        x: ((newBlocksPlaced - 1) % 10) * 10,
-        y: Math.floor((newBlocksPlaced - 1) / 10) * 10
-      };
+      const newBlock = createBlockPosition(newBlocksPlaced - 1);
       setPlacedBlocks([...placedBlocks, newBlock]);
       
       await refreshUser();
@@ -118,6 +130,30 @@ const Construction = () => {
       }
     }
   };
+
+  const handleHoldStart = () => {
+    setIsHolding(true);
+    placeBlock();
+    holdIntervalRef.current = setInterval(() => {
+      placeBlock();
+    }, 100);
+  };
+
+  const handleHoldEnd = () => {
+    setIsHolding(false);
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (holdIntervalRef.current) {
+        clearInterval(holdIntervalRef.current);
+      }
+    };
+  }, []);
 
   const verifyHuman = async () => {
     try {
@@ -172,173 +208,178 @@ const Construction = () => {
     }
   };
 
-  const getRarityName = (rarity) => {
-    return rarity.charAt(0).toUpperCase() + rarity.slice(1);
-  };
-
   const progress = blocksRequired > 0 ? (blocksPlaced / blocksRequired) * 100 : 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex items-center justify-center p-4">
-      <button
-        data-testid="close-construction-button"
-        onClick={handleClose}
-        className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <X className="w-8 h-8" />
-      </button>
-
-      <div className="w-full max-w-md space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center"
+    <div className="fixed inset-0 z-50 bg-black flex flex-col">
+      <div className="flex items-center justify-between p-4 border-b border-white/10">
+        <button
+          onClick={handleClose}
+          className="text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
         >
-          <h1 className="font-heading text-3xl font-bold text-primary uppercase tracking-tighter mb-2">
-            Construction
-          </h1>
-          <p className="text-muted-foreground text-sm">Build your item block by block!</p>
-        </motion.div>
+          <X className="w-6 h-6" />
+          <span className="font-heading uppercase text-sm">Back</span>
+        </button>
+        
+        {gameState === 'building' && (
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 bg-black/60 px-4 py-2 rounded-full border border-accent/30">
+              <span className="text-xs text-muted-foreground">Blocks</span>
+              <span className="font-mono text-lg font-bold text-accent">{user?.blocks || 0}</span>
+            </div>
+            <div className="flex items-center gap-2 bg-black/60 px-4 py-2 rounded-full border border-primary/30">
+              <Zap className="w-4 h-4 text-primary" />
+              <span className="font-mono text-lg font-bold text-primary">{user?.energy || 0}</span>
+            </div>
+          </div>
+        )}
+      </div>
 
+      <div className="flex-1 flex flex-col items-center justify-center p-4">
         {gameState === 'info' && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-6 space-y-4"
+            className="w-full max-w-md space-y-6"
           >
-            <div className="bg-black/40 p-4 rounded-lg border border-white/10 space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Energy Cost:</span>
-                <span className="text-primary font-bold flex items-center gap-1">
-                  <Zap className="w-4 h-4" />
-                  {config?.energy_cost_per_construction || 20}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Blocks Required:</span>
-                <span className="text-accent font-bold flex items-center gap-1">
-                  <Box className="w-4 h-4" />
-                  {config?.blocks_required_per_construction || 50}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Your Energy:</span>
-                <span className="text-foreground font-bold">{user?.energy || 0}</span>
-              </div>
+            <div className="text-center">
+              <Sparkles className="w-16 h-16 text-primary mx-auto mb-4" />
+              <h1 className="font-heading text-4xl font-bold text-primary uppercase tracking-tighter mb-2">
+                Random Model
+              </h1>
+              <p className="text-lg text-accent font-heading uppercase">Free</p>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="font-heading text-sm font-bold text-accent uppercase text-center">
-                How it works
-              </h3>
-              <ul className="text-xs text-muted-foreground space-y-1">
-                <li>• Click to place blocks one by one</li>
-                <li>• Watch your item form visually</li>
-                <li>• Possible rarities are shown as colored circles</li>
-                <li>• Final rarity is determined by chance</li>
-              </ul>
-            </div>
+            <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl p-6 space-y-4">
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Cost</span>
+                  <span className="text-primary font-bold font-mono">{config?.energy_cost_per_construction || 20} Energy</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Blocks Required</span>
+                  <span className="text-accent font-bold font-mono">{config?.blocks_required_per_construction || 50}</span>
+                </div>
+              </div>
 
-            <button
-              data-testid="start-construction-button"
-              onClick={startConstruction}
-              disabled={!user || user.energy < (config?.energy_cost_per_construction || 20)}
-              className="w-full bg-primary text-primary-foreground font-heading font-bold uppercase tracking-wider py-4 px-6 rounded-sm hover:bg-primary/90 transition-all active:scale-95 shadow-neon-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              <Sparkles className="w-5 h-5" />
-              Start Construction
-            </button>
+              <button
+                data-testid="start-construction-button"
+                onClick={startConstruction}
+                disabled={!user || user.energy < (config?.energy_cost_per_construction || 20)}
+                className="w-full bg-primary text-black font-heading font-bold uppercase tracking-wider py-4 px-6 rounded-lg hover:bg-primary/90 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Start Build
+              </button>
+            </div>
           </motion.div>
         )}
 
         {gameState === 'building' && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-6 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex gap-2">
-                {Object.keys(availableRarities).map((rarity) => {
-                  const colors = getRarityColor(rarity);
-                  return (
-                    <motion.div
-                      key={rarity}
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      data-testid={`rarity-indicator-${rarity}`}
-                      className={`w-8 h-8 rounded-full ${colors.bg} border-2 ${colors.border} shadow-lg`}
-                      title={getRarityName(rarity)}
-                    />
-                  );
-                })}
-              </div>
-              <div className="text-right">
-                <div className="font-mono text-2xl font-bold text-accent">
-                  {blocksPlaced} / {blocksRequired}
-                </div>
-                <div className="text-xs text-muted-foreground">Blocks</div>
-              </div>
+          <div className="w-full h-full flex flex-col">
+            <div className="flex justify-center gap-2 mb-4">
+              {Object.keys(availableRarities).map((rarity) => {
+                const colors = getRarityColor(rarity);
+                return (
+                  <motion.div
+                    key={rarity}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    className={`w-8 h-8 rounded-full ${colors.bg} border-2 ${colors.border} shadow-lg`}
+                  />
+                );
+              })}
             </div>
 
             <div 
-              data-testid="construction-plot"
-              className="relative h-64 bg-black/50 rounded-lg border-2 border-white/10 overflow-hidden"
+              className="flex-1 flex items-center justify-center mb-4"
               style={{
-                backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 10%, rgba(255,255,255,0.03) 10%, rgba(255,255,255,0.03) 20%)',
-                backgroundSize: '10% 10%'
+                perspective: '1000px',
+                perspectiveOrigin: '50% 50%'
               }}
             >
-              {placedBlocks.map((block) => (
-                <motion.div
-                  key={block.id}
-                  initial={{ scale: 0, y: -50 }}
-                  animate={{ scale: 1, y: 0 }}
-                  transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                  className="absolute w-[10%] h-[10%] bg-accent/80 border border-accent shadow-neon-accent"
+              <div 
+                className="relative"
+                style={{
+                  width: '300px',
+                  height: '300px',
+                  transformStyle: 'preserve-3d',
+                  transform: 'rotateX(60deg) rotateZ(45deg)'
+                }}
+              >
+                <div 
+                  className="absolute inset-0"
                   style={{
-                    left: `${block.x}%`,
-                    top: `${block.y}%`
+                    backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px), repeating-linear-gradient(90deg, transparent, transparent 30px, rgba(0,240,255,0.1) 30px, rgba(0,240,255,0.1) 31px)',
+                    backgroundSize: '30px 30px',
+                    transform: 'translateZ(0px)'
                   }}
                 />
-              ))}
+
+                {placedBlocks.map((block) => (
+                  <motion.div
+                    key={block.id}
+                    initial={{ y: -200, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                    className="absolute bg-gradient-to-br from-accent to-primary border border-accent/50"
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      left: `${150 + block.x}px`,
+                      top: `${150 + block.y}px`,
+                      transform: `translateZ(${block.z}px)`,
+                      boxShadow: '0 0 20px rgba(0,255,148,0.5)',
+                      transformStyle: 'preserve-3d'
+                    }}
+                  >
+                    <div className="absolute inset-0 bg-white/10"></div>
+                  </motion.div>
+                ))}
+              </div>
             </div>
 
-            <div className="relative h-4 bg-black/50 rounded-full overflow-hidden border border-white/10">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${progress}%` }}
-                transition={{ duration: 0.3 }}
-                className="absolute inset-y-0 left-0 bg-gradient-to-r from-accent to-primary rounded-full"
-              />
-            </div>
+            <div className="space-y-4 px-4">
+              <div className="bg-black/60 rounded-full h-12 border border-white/10 overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${progress}%` }}
+                  className="h-full bg-gradient-to-r from-accent to-primary flex items-center justify-center"
+                >
+                  <span className="font-mono font-bold text-black text-sm">
+                    {progress.toFixed(1)}%
+                  </span>
+                </motion.div>
+              </div>
 
-            <button
-              data-testid="place-block-button"
-              onClick={placeBlock}
-              disabled={!user || user.blocks < 1}
-              className="w-full h-24 bg-accent text-accent-foreground font-heading font-bold uppercase tracking-wider text-2xl rounded-sm hover:bg-accent/90 transition-all active:scale-95 shadow-neon-accent flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Box className="w-8 h-8" />
-              Place Block
-            </button>
-
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Your Blocks: {user?.blocks || 0}</span>
-              <span>{progress.toFixed(0)}% Complete</span>
+              <button
+                data-testid="hold-to-build-button"
+                onMouseDown={handleHoldStart}
+                onMouseUp={handleHoldEnd}
+                onMouseLeave={handleHoldEnd}
+                onTouchStart={handleHoldStart}
+                onTouchEnd={handleHoldEnd}
+                disabled={!user || user.blocks < 1}
+                className={`w-full py-6 rounded-lg font-heading font-bold uppercase tracking-wider text-lg transition-all ${
+                  isHolding 
+                    ? 'bg-accent/80 scale-95' 
+                    : 'bg-primary hover:bg-primary/90'
+                } text-black disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                {isHolding ? 'Building...' : 'Hold to Build'}
+              </button>
             </div>
-          </motion.div>
+          </div>
         )}
 
         {gameState === 'processing' && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-8 text-center"
+            className="text-center"
           >
-            <Sparkles className="w-12 h-12 text-accent mx-auto mb-4 animate-pulse" />
-            <div className="text-muted-foreground font-heading uppercase">
-              Determining Rarity...
+            <Sparkles className="w-16 h-16 text-accent mx-auto mb-4 animate-pulse" />
+            <div className="text-muted-foreground font-heading uppercase text-xl">
+              Revealing Item...
             </div>
           </motion.div>
         )}
@@ -347,14 +388,13 @@ const Construction = () => {
           {showWheel && result && (
             <motion.div
               initial={{ opacity: 0, rotate: 0, scale: 0 }}
-              animate={{ opacity: 1, rotate: 720, scale: 1 }}
+              animate={{ opacity: 1, rotate: 1080, scale: 1 }}
               exit={{ opacity: 0, scale: 0 }}
-              transition={{ duration: 1.5, type: 'spring' }}
-              data-testid="rarity-wheel"
-              className={`bg-black/80 backdrop-blur-xl border-4 rounded-xl p-8 ${getRarityColor(result.rarity).border}`}
+              transition={{ duration: 2, type: 'spring' }}
+              className={`absolute inset-0 flex items-center justify-center bg-black/90 backdrop-blur-xl z-50`}
             >
-              <div className="text-center space-y-4">
-                <h2 className={`font-heading text-5xl font-bold uppercase ${getRarityColor(result.rarity).text}`}>
+              <div className={`border-4 rounded-2xl p-12 ${getRarityColor(result.rarity).border}`}>
+                <h2 className={`font-heading text-6xl font-bold uppercase ${getRarityColor(result.rarity).text}`}>
                   {result.rarity}
                 </h2>
               </div>
@@ -363,50 +403,40 @@ const Construction = () => {
 
           {gameState === 'finished' && result && (
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 50 }}
               animate={{ opacity: 1, y: 0 }}
-              data-testid="construction-result"
-              className="bg-black/60 backdrop-blur-xl border border-primary/30 rounded-xl p-6 space-y-4"
+              className="w-full max-w-md space-y-6"
             >
-              <div className="text-center">
-                <h3 className="font-heading text-2xl font-bold text-accent mb-2">Item Crafted!</h3>
-                <h4 className="font-heading text-xl font-bold text-foreground">{result.item.name}</h4>
-                <p className="text-sm text-muted-foreground mb-4">{result.item.description}</p>
-                <div className={`inline-block px-4 py-2 rounded-lg border-2 ${getRarityColor(result.item.rarity).border}`}>
-                  <span className={`font-heading font-bold uppercase ${getRarityColor(result.item.rarity).text}`}>
-                    {result.item.rarity}
-                  </span>
+              <div className="bg-black/80 backdrop-blur-xl border border-accent/30 rounded-xl p-6 space-y-4">
+                <div className="text-center">
+                  <h3 className="font-heading text-3xl font-bold text-accent mb-2">{result.item.name}</h3>
+                  <p className="text-sm text-muted-foreground mb-4">{result.item.description}</p>
+                  <div className={`inline-block px-6 py-3 rounded-lg border-2 ${getRarityColor(result.item.rarity).border}`}>
+                    <span className={`font-heading font-bold uppercase ${getRarityColor(result.item.rarity).text}`}>
+                      {result.item.rarity}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div className="bg-accent/10 p-4 rounded-lg border border-accent/30 text-center">
-                <p className="text-accent font-mono text-2xl font-bold">+{result.item.blocks_per_hour} Blocks/h</p>
-              </div>
-
-              <div className="bg-black/40 p-3 rounded-lg border border-white/10">
-                <div className="text-xs text-center text-muted-foreground mb-2">Possible Rarities</div>
-                <div className="flex justify-center gap-2">
-                  {Object.keys(result.available_rarities || {}).map((rarity) => (
-                    <div key={rarity} className={`w-6 h-6 rounded-full ${getRarityColor(rarity).bg}`} />
-                  ))}
+                <div className="bg-accent/10 p-4 rounded-lg border border-accent/30 text-center">
+                  <p className="text-accent font-mono text-2xl font-bold">+{result.item.blocks_per_hour} B/h</p>
                 </div>
-              </div>
 
-              <button
-                data-testid="continue-button"
-                onClick={handleClose}
-                className="w-full bg-secondary text-secondary-foreground font-heading font-bold uppercase tracking-wider py-3 px-6 rounded-sm hover:bg-secondary/90 transition-all active:scale-95"
-              >
-                Continue
-              </button>
+                <button
+                  onClick={handleClose}
+                  className="w-full bg-primary text-black font-heading font-bold uppercase tracking-wider py-4 rounded-lg hover:bg-primary/90 transition-all"
+                >
+                  Continue
+                </button>
+              </div>
             </motion.div>
           )}
 
           {showBotWarning && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="fixed inset-0 bg-black/90 backdrop-blur-xl flex items-center justify-center z-[100]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="fixed inset-0 bg-black/95 backdrop-blur-xl flex items-center justify-center z-[100]"
             >
               <div className="bg-destructive/20 border-2 border-destructive rounded-xl p-8 max-w-sm space-y-6">
                 <div className="text-center">
@@ -415,7 +445,7 @@ const Construction = () => {
                     Autoclicker Detected
                   </h2>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Suspicious activity detected. Verify you are human.
+                    Verify you are human within {botCountdown} seconds
                   </p>
                   <div className="font-mono text-6xl font-bold text-destructive">
                     {botCountdown}
@@ -423,16 +453,11 @@ const Construction = () => {
                 </div>
 
                 <button
-                  data-testid="verify-human-button"
                   onClick={verifyHuman}
-                  className="w-full bg-accent text-accent-foreground font-heading font-bold uppercase tracking-wider py-4 px-6 rounded-sm hover:bg-accent/90 transition-all active:scale-95"
+                  className="w-full bg-accent text-black font-heading font-bold uppercase py-4 rounded-lg hover:bg-accent/90"
                 >
                   I am Human
                 </button>
-
-                <p className="text-xs text-center text-muted-foreground">
-                  Page will reload if not verified in time
-                </p>
               </div>
             </motion.div>
           )}
