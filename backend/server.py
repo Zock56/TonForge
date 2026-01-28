@@ -414,21 +414,14 @@ async def complete_construction(request: CompleteConstructionRequest):
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     
-    if session['blocks_placed'] < session['blocks_required'] * 0.5:
-        raise HTTPException(status_code=400, detail="Construction not complete enough")
+    if session['blocks_placed'] < session['blocks_required']:
+        raise HTTPException(status_code=400, detail="Construction not complete")
     
-    click_history = session.get('click_history', [])
-    if len(click_history) > 1:
-        intervals = [click_history[i] - click_history[i-1] for i in range(1, len(click_history))]
-        avg_click_speed = sum(intervals) / len(intervals) if intervals else 1.0
-    else:
-        avg_click_speed = 1.0
+    from game_logic import determine_final_rarity
     
-    final_rarity = determine_rarity_from_performance(
-        session['blocks_placed'],
-        session['blocks_required'],
-        avg_click_speed
-    )
+    available_rarities = session.get('available_rarities', {})
+    
+    final_rarity = determine_final_rarity(available_rarities)
     
     item = get_random_item_by_rarity(final_rarity)
     
@@ -450,7 +443,8 @@ async def complete_construction(request: CompleteConstructionRequest):
         {
             '$set': {
                 'is_active': False,
-                'completed_at': datetime.now(timezone.utc)
+                'completed_at': datetime.now(timezone.utc),
+                'final_rarity': final_rarity
             }
         }
     )
@@ -465,10 +459,10 @@ async def complete_construction(request: CompleteConstructionRequest):
             "description": item.description,
             "icon": item.icon
         },
+        "available_rarities": available_rarities,
         "performance": {
             "blocks_placed": session['blocks_placed'],
-            "blocks_required": session['blocks_required'],
-            "completion_ratio": session['blocks_placed'] / session['blocks_required']
+            "blocks_required": session['blocks_required']
         }
     }
 
