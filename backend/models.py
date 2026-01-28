@@ -14,10 +14,12 @@ class User(BaseModel):
     username: Optional[str] = None
     first_name: Optional[str] = None
     ton_wallet: Optional[str] = None
-    energy: int = 0
-    energy_cap: int = 120
+    blocks: int = 0
+    energy: int = 100
+    energy_cap: int = 100
     inventory_slots: int = 2
     has_completed_onboarding: bool = False
+    last_blocks_collection: Optional[datetime] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -25,7 +27,7 @@ class ItemType(BaseModel):
     id: str
     name: str
     rarity: Rarity
-    energy_generation: int
+    blocks_per_hour: int
     description: str
     icon: str
 
@@ -33,9 +35,16 @@ class UserItem(BaseModel):
     user_id: int
     item_id: str
     obtained_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    last_activation: Optional[datetime] = None
-    can_activate_at: Optional[datetime] = None
-    activation_count: int = 0
+
+class ConstructionSession(BaseModel):
+    user_id: int
+    blocks_placed: int = 0
+    blocks_required: int
+    target_rarity: Rarity
+    start_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    click_history: List[float] = []
+    is_active: bool = True
+    completed_at: Optional[datetime] = None
 
 class BoostPurchase(BaseModel):
     user_id: int
@@ -47,22 +56,24 @@ class BoostPurchase(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     confirmed_at: Optional[datetime] = None
 
-class ConstructionAttempt(BaseModel):
-    user_id: int
-    timing_score: float
-    rarity_rolled: Rarity
-    item_id: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
 class TelegramAuth(BaseModel):
     init_data: str
 
-class ActivateItemRequest(BaseModel):
-    item_instance_id: str
+class PlaceBlockRequest(BaseModel):
+    session_id: str
+    timestamp: float
     init_data: str
 
-class ConstructionResult(BaseModel):
-    timing_score: float
+class StartConstructionRequest(BaseModel):
+    target_rarity: Rarity
+    init_data: str
+
+class CompleteConstructionRequest(BaseModel):
+    session_id: str
+    init_data: str
+
+class FuseItemsRequest(BaseModel):
+    item_ids: List[str]
     init_data: str
 
 class ConvertEnergyRequest(BaseModel):
@@ -74,4 +85,8 @@ class PurchaseSlotRequest(BaseModel):
 
 class InitiatePaymentRequest(BaseModel):
     boost_id: str
+    init_data: str
+
+class HumanVerificationRequest(BaseModel):
+    session_id: str
     init_data: str

@@ -4,15 +4,24 @@ from datetime import datetime, timedelta, timezone
 import os
 
 ITEM_LIBRARY = [
-    ItemType(id="forge_hammer", name="Forge Hammer", rarity=Rarity.COMMON, energy_generation=40, description="A basic forging tool", icon="Hammer"),
-    ItemType(id="cyber_drill", name="Cyber Drill", rarity=Rarity.COMMON, energy_generation=40, description="Extracts energy from the grid", icon="Drill"),
-    ItemType(id="neon_core", name="Neon Core", rarity=Rarity.RARE, energy_generation=45, description="Pulsing with digital energy", icon="Cpu"),
-    ItemType(id="quantum_battery", name="Quantum Battery", rarity=Rarity.RARE, energy_generation=50, description="Stores energy from parallel dimensions", icon="Battery"),
-    ItemType(id="void_extractor", name="Void Extractor", rarity=Rarity.EPIC, energy_generation=60, description="Harvests energy from the void", icon="Zap"),
-    ItemType(id="plasma_forge", name="Plasma Forge", rarity=Rarity.EPIC, energy_generation=65, description="Forges pure plasma energy", icon="Flame"),
-    ItemType(id="stellar_reactor", name="Stellar Reactor", rarity=Rarity.LEGENDARY, energy_generation=100, description="Harnesses the power of stars", icon="Star"),
-    ItemType(id="infinity_engine", name="Infinity Engine", rarity=Rarity.LEGENDARY, energy_generation=120, description="An engine beyond comprehension", icon="Infinity"),
+    ItemType(id="forge_hammer", name="Forge Hammer", rarity=Rarity.COMMON, blocks_per_hour=2, description="A basic forging tool", icon="Hammer"),
+    ItemType(id="cyber_drill", name="Cyber Drill", rarity=Rarity.COMMON, blocks_per_hour=2, description="Extracts blocks from the grid", icon="Drill"),
+    ItemType(id="neon_core", name="Neon Core", rarity=Rarity.RARE, blocks_per_hour=4, description="Pulsing with digital energy", icon="Cpu"),
+    ItemType(id="quantum_battery", name="Quantum Battery", rarity=Rarity.RARE, blocks_per_hour=4, description="Generates blocks from quantum fields", icon="Battery"),
+    ItemType(id="void_extractor", name="Void Extractor", rarity=Rarity.EPIC, blocks_per_hour=8, description="Harvests blocks from the void", icon="Zap"),
+    ItemType(id="plasma_forge", name="Plasma Forge", rarity=Rarity.EPIC, blocks_per_hour=8, description="Forges pure plasma blocks", icon="Flame"),
+    ItemType(id="stellar_reactor", name="Stellar Reactor", rarity=Rarity.LEGENDARY, blocks_per_hour=16, description="Harnesses stellar power", icon="Star"),
+    ItemType(id="infinity_engine", name="Infinity Engine", rarity=Rarity.LEGENDARY, blocks_per_hour=16, description="An engine beyond comprehension", icon="Infinity"),
 ]
+
+CONSTRUCTION_COSTS = {
+    Rarity.COMMON: 20,
+    Rarity.RARE: 50,
+    Rarity.EPIC: 120,
+    Rarity.LEGENDARY: 300
+}
+
+ENERGY_COST_PER_CONSTRUCTION = 20
 
 def get_item_by_id(item_id: str) -> ItemType:
     for item in ITEM_LIBRARY:
@@ -20,14 +29,28 @@ def get_item_by_id(item_id: str) -> ItemType:
             return item
     return None
 
-def calculate_rarity_from_timing(timing_score: float) -> Rarity:
-    """
-    Calculate rarity based on timing score (0-1, where 1 is perfect).
-    Better timing = higher chance of rare items.
-    """
+def get_items_by_rarity(rarity: Rarity) -> list:
+    return [item for item in ITEM_LIBRARY if item.rarity == rarity]
+
+def calculate_blocks_generated(user_items: list, hours_elapsed: float) -> int:
+    total_blocks = 0
+    for user_item in user_items:
+        item_type = get_item_by_id(user_item['item_id'])
+        if item_type:
+            total_blocks += int(item_type.blocks_per_hour * hours_elapsed)
+    return total_blocks
+
+def determine_rarity_from_performance(blocks_placed: int, blocks_required: int, avg_click_speed: float) -> Rarity:
+    completion_ratio = blocks_placed / blocks_required
+    
+    if completion_ratio < 0.5:
+        return Rarity.COMMON
+    
+    is_slow_and_steady = avg_click_speed > 0.3 and avg_click_speed < 1.5
+    
     roll = random.random()
     
-    if timing_score >= 0.95:
+    if completion_ratio >= 0.95 and is_slow_and_steady:
         if roll < 0.02:
             return Rarity.LEGENDARY
         elif roll < 0.15:
@@ -37,7 +60,7 @@ def calculate_rarity_from_timing(timing_score: float) -> Rarity:
         else:
             return Rarity.COMMON
     
-    elif timing_score >= 0.85:
+    elif completion_ratio >= 0.85:
         if roll < 0.01:
             return Rarity.LEGENDARY
         elif roll < 0.10:
@@ -47,7 +70,7 @@ def calculate_rarity_from_timing(timing_score: float) -> Rarity:
         else:
             return Rarity.COMMON
     
-    elif timing_score >= 0.70:
+    elif completion_ratio >= 0.70:
         if roll < 0.005:
             return Rarity.LEGENDARY
         elif roll < 0.05:
@@ -68,35 +91,65 @@ def calculate_rarity_from_timing(timing_score: float) -> Rarity:
             return Rarity.COMMON
 
 def get_random_item_by_rarity(rarity: Rarity) -> ItemType:
-    items_of_rarity = [item for item in ITEM_LIBRARY if item.rarity == rarity]
+    items_of_rarity = get_items_by_rarity(rarity)
     if items_of_rarity:
         return random.choice(items_of_rarity)
     return ITEM_LIBRARY[0]
 
-def can_activate_item(last_activation: datetime) -> bool:
-    if not last_activation:
+def detect_bot_behavior(click_timestamps: list) -> bool:
+    if len(click_timestamps) < 10:
+        return False
+    
+    recent_clicks = click_timestamps[-20:]
+    intervals = []
+    
+    for i in range(1, len(recent_clicks)):
+        interval = recent_clicks[i] - recent_clicks[i-1]
+        intervals.append(interval)
+    
+    if not intervals:
+        return False
+    
+    avg_interval = sum(intervals) / len(intervals)
+    
+    if avg_interval < 0.05:
         return True
-    now = datetime.now(timezone.utc)
-    time_since_activation = now - last_activation
-    return time_since_activation >= timedelta(hours=4)
-
-def calculate_next_activation_time(last_activation: datetime) -> datetime:
-    if not last_activation:
-        return datetime.now(timezone.utc)
-    return last_activation + timedelta(hours=4)
+    
+    variance = sum((x - avg_interval) ** 2 for x in intervals) / len(intervals)
+    std_dev = variance ** 0.5
+    
+    if std_dev < 0.01 and len(intervals) > 10:
+        return True
+    
+    return False
 
 def calculate_slot_price(current_slots: int) -> float:
-    """
-    Progressive pricing for inventory slots.
-    Slot 3: 0.5 TON
-    Slot 4: 1.0 TON
-    Slot 5: 2.0 TON
-    etc.
-    """
     base_price = 0.5
     return base_price * (2 ** (current_slots - 2))
 
 def get_initial_item() -> ItemType:
-    """Returns a random common item for onboarding reward"""
-    common_items = [item for item in ITEM_LIBRARY if item.rarity == Rarity.COMMON]
+    common_items = get_items_by_rarity(Rarity.COMMON)
     return random.choice(common_items)
+
+def can_fuse_items(items: list) -> tuple:
+    if len(items) != 5:
+        return False, "Fusion requires exactly 5 items"
+    
+    rarities = [item.get('rarity') for item in items]
+    
+    if len(set(rarities)) != 1:
+        return False, "All items must be of the same rarity"
+    
+    rarity = rarities[0]
+    
+    if rarity == Rarity.LEGENDARY:
+        return False, "Legendary items cannot be fused further"
+    
+    return True, None
+
+def get_next_rarity(current_rarity: Rarity) -> Rarity:
+    rarity_order = [Rarity.COMMON, Rarity.RARE, Rarity.EPIC, Rarity.LEGENDARY]
+    current_index = rarity_order.index(current_rarity)
+    if current_index < len(rarity_order) - 1:
+        return rarity_order[current_index + 1]
+    return current_rarity
