@@ -4,8 +4,8 @@ import { Lock, Package } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || '';
+const API = BACKEND_URL.includes('__BACKEND_URL__') ? '/api' : `${BACKEND_URL}/api`;
 
 const Inventory = () => {
   const { user, refreshUser, initData } = useAuth();
