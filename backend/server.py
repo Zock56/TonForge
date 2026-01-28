@@ -91,12 +91,13 @@ async def register_user(auth: TelegramAuth):
         'username': user_data.get('username'),
         'first_name': user_data.get('first_name'),
         'ton_wallet': None,
-        'blocks': 0,
-        'energy': ENERGY_CAP_BASE,
-        'energy_cap': ENERGY_CAP_BASE,
+        'blocks': 10000 if is_dev_mode else 0,
+        'energy': 10000 if is_dev_mode else ENERGY_CAP_BASE,
+        'energy_cap': 10000 if is_dev_mode else ENERGY_CAP_BASE,
         'inventory_slots': 2,
         'has_completed_onboarding': is_dev_mode,
         'last_blocks_collection': datetime.now(timezone.utc),
+        'last_energy_recharge': datetime.now(timezone.utc),
         'created_at': datetime.now(timezone.utc),
         'updated_at': datetime.now(timezone.utc)
     }
